@@ -69,8 +69,8 @@ export function MobileBottomNav() {
 
   return (
     <nav
-      aria-label="Navigation"
-      className="fixed bottom-0 left-0 right-0 z-50 bg-white border-t border-slate-200/90 shadow-[0_-4px_25px_rgba(0,0,0,0.06)] h-16"
+      aria-label="Mobile Navigation"
+      className="lg:hidden fixed bottom-0 left-0 right-0 z-50 bg-white border-t border-slate-200/90 shadow-[0_-4px_25px_rgba(0,0,0,0.06)] h-16"
       style={{ paddingBottom: "env(safe-area-inset-bottom, 0px)" }}
     >
       <div className="relative grid grid-cols-5 h-full max-w-md mx-auto items-start px-1">
