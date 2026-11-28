@@ -70,20 +70,20 @@ export function MobileBottomNav() {
   return (
     <nav
       aria-label="Navigation"
-      className="fixed bottom-3.5 sm:bottom-5 left-1/2 -translate-x-1/2 w-[calc(100%-1.5rem)] sm:w-full max-w-md z-50 bg-white/95 backdrop-blur-md rounded-full border border-slate-200/90 shadow-[0_10px_35px_-5px_rgba(0,0,0,0.12),0_2px_10px_rgba(0,0,0,0.06)] h-16 px-1.5"
+      className="fixed bottom-0 left-0 right-0 z-50 bg-white border-t border-slate-200/90 shadow-[0_-4px_25px_rgba(0,0,0,0.06)] h-16"
       style={{ paddingBottom: "env(safe-area-inset-bottom, 0px)" }}
     >
-      <div className="relative grid grid-cols-5 h-full items-center">
+      <div className="relative grid grid-cols-5 h-full max-w-md mx-auto items-center px-1">
         {/* Animated Active Circular Indicator (Glides smoothly between items with spring easing) */}
         {activeIndex !== -1 && (
           <div
-            className="absolute top-0 bottom-0 pointer-events-none transition-all duration-300 ease-[cubic-bezier(0.34,1.56,0.64,1)] flex items-start justify-center pt-1"
+            className="absolute top-0 bottom-0 pointer-events-none transition-all duration-300 ease-[cubic-bezier(0.34,1.56,0.64,1)] flex items-start justify-center pt-0.5"
             style={{
               left: `${activeIndex * 20}%`,
               width: "20%",
             }}
           >
-            <div className="w-10 h-10 sm:w-11 sm:h-11 rounded-full bg-[#155EEF] shadow-lg shadow-blue-500/35 ring-4 ring-white -translate-y-2.5 sm:-translate-y-3 transition-transform duration-300 ease-[cubic-bezier(0.34,1.56,0.64,1)]" />
+            <div className="w-11 h-11 rounded-full bg-[#155EEF] shadow-lg shadow-blue-500/35 ring-4 ring-white -translate-y-3.5 transition-transform duration-300 ease-[cubic-bezier(0.34,1.56,0.64,1)]" />
           </div>
         )}
 
@@ -99,10 +99,10 @@ export function MobileBottomNav() {
               <div
                 className={`relative flex items-center justify-center transition-all duration-300 ease-[cubic-bezier(0.34,1.56,0.64,1)] ${
                   item.isActive
-                    ? "-translate-y-2.5 sm:-translate-y-3 text-white scale-110"
+                    ? "-translate-y-3.5 text-white scale-110"
                     : "text-slate-400 group-hover:text-slate-600 scale-100"
                 }`}
-                style={{ width: "40px", height: "40px" }}
+                style={{ width: "44px", height: "44px" }}
               >
                 <Icon
                   className={`w-5 h-5 transition-transform duration-300 ease-[cubic-bezier(0.34,1.56,0.64,1)] ${
