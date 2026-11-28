@@ -1,0 +1,678 @@
+// Mustafa Mobile - Enterprise Prisma Schema
+// Database: PostgreSQL on Neon
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum UserRole {
+  ADMIN
+  CUSTOMER
+  STAFF
+}
+
+enum StaffRole {
+  MANAGER
+  TECHNICIAN
+  PICKUP_AGENT
+  DELIVERY_AGENT
+}
+
+enum ServiceStatus {
+  PENDING_PAYMENT
+  PAYMENT_COMPLETED
+  PICKUP_REQUESTED
+  PICKUP_ASSIGNED
+  DEVICE_PICKED_UP
+  RECEIVED_AT_SHOP
+  UNDER_INSPECTION
+  REPAIR_ESTIMATE_PREPARED
+  AWAITING_CUSTOMER_APPROVAL
+  REPAIR_APPROVED
+  REPAIR_IN_PROGRESS
+  REPAIR_COMPLETED
+  READY_FOR_DELIVERY
+  DELIVERY_ASSIGNED
+  OUT_FOR_DELIVERY
+  DELIVERED
+  CANCELLED
+}
+
+enum OrderStatus {
+  PENDING_PAYMENT
+  PAYMENT_COMPLETED
+  ORDER_CONFIRMED
+  PROCESSING
+  PACKED
+  READY_FOR_PICKUP
+  OUT_FOR_DELIVERY
+  DELIVERED
+  CANCELLED
+  REFUND_INITIATED
+  REFUNDED
+}
+
+enum DeliveryType {
+  DELIVERY
+  STORE_PICKUP
+}
+
+enum PaymentType {
+  PICKUP_FEE
+  REPAIR_QUOTATION
+  PRODUCT_ORDER
+  DELIVERY_FEE
+}
+
+enum PaymentStatus {
+  PENDING
+  SUCCESS
+  FAILED
+  REFUNDED
+}
+
+enum PaymentGateway {
+  RAZORPAY
+  CASHFREE
+  UPI_DIRECT
+  MANUAL
+}
+
+enum InventoryChangeType {
+  RESTOCK
+  SALE
+  DAMAGE
+  ADJUSTMENT
+  RETURN
+}
+
+enum DiscountType {
+  PERCENTAGE
+  FIXED
+}
+
+// 1. User
+model User {
+  id           String    @id @default(cuid())
+  email        String?   @unique
+  phone        String?   @unique
+  passwordHash String?
+  name         String
+  role         UserRole  @default(CUSTOMER)
+  isActive     Boolean   @default(true)
+  createdAt    DateTime  @default(now())
+  updatedAt    DateTime  @updatedAt
+
+  adminProfile    Admin?
+  customerProfile Customer?
+  staffProfile    Staff?
+  auditLogs       AuditLog[]
+  notifications   Notification[]
+
+  @@index([email])
+  @@index([phone])
+  @@index([role])
+}
+
+// 2. Admin
+model Admin {
+  id          String   @id @default(cuid())
+  userId      String   @unique
+  designation String   @default("Store Manager")
+  permissions String   @default("ALL") // JSON or comma-separated permissions
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+}
+
+// 3. Customer
+model Customer {
+  id        String   @id @default(cuid())
+  userId    String?  @unique
+  name      String
+  phone     String
+  email     String?
+  isGuest   Boolean  @default(false)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  user            User?            @relation(fields: [userId], references: [id], onDelete: SetNull)
+  addresses       Address[]
+  serviceBookings ServiceBooking[]
+  productOrders   ProductOrder[]
+  reviews         Review[]
+  notifications   Notification[]
+
+  @@index([phone])
+  @@index([email])
+}
+
+// 4. Address
+model Address {
+  id          String   @id @default(cuid())
+  customerId  String?
+  label       String   @default("Home") // Home, Work, Other
+  doorNo      String
+  street      String
+  area        String
+  city        String
+  district    String
+  state       String   @default("Madhya Pradesh")
+  pincode     String
+  landmark    String?
+  latitude    Float
+  longitude   Float
+  formatted   String?
+  isDefault   Boolean  @default(false)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  customer        Customer?        @relation(fields: [customerId], references: [id], onDelete: Cascade)
+  serviceBookings ServiceBooking[]
+  productOrders   ProductOrder[]
+
+  @@index([customerId])
+}
+
+// 5. Staff
+model Staff {
+  id          String    @id @default(cuid())
+  userId      String?   @unique
+  name        String
+  phone       String
+  email       String?
+  role        StaffRole @default(TECHNICIAN)
+  isAvailable Boolean   @default(true)
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+
+  user              User?            @relation(fields: [userId], references: [id], onDelete: SetNull)
+  assignedPickups   PickupRequest[]
+  assignedRepairs   ServiceBooking[]
+  assignedDeliveries Delivery[]
+
+  @@index([role])
+  @@index([isAvailable])
+}
+
+// 6. Category
+model Category {
+  id          String    @id @default(cuid())
+  name        String
+  slug        String    @unique
+  description String?
+  image       String?
+  icon        String?
+  isActive    Boolean   @default(true)
+  sortOrder   Int       @default(0)
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+
+  products Product[]
+
+  @@index([slug])
+  @@index([isActive])
+}
+
+// 7. Product
+model Product {
+  id             String   @id @default(cuid())
+  name           String
+  slug           String   @unique
+  sku            String   @unique
+  brand          String
+  description    String
+  sellingPrice   Float
+  originalPrice  Float
+  discount       Float    @default(0)
+  stock          Int      @default(0)
+  warrantyInfo   String?  @default("1 Year Brand Warranty")
+  specifications Json?    // Key-value attributes like RAM, Storage, Battery, etc.
+  isFeatured     Boolean  @default(false)
+  isActive       Boolean  @default(true)
+  categoryId     String
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+
+  category         Category       @relation(fields: [categoryId], references: [id])
+  images           ProductImage[]
+  inventoryRecords Inventory[]
+  orderItems       OrderItem[]
+  reviews          Review[]
+
+  @@index([categoryId])
+  @@index([brand])
+  @@index([isFeatured])
+  @@index([isActive])
+}
+
+// 8. ProductImage
+model ProductImage {
+  id        String   @id @default(cuid())
+  productId String
+  url       String
+  publicId  String?
+  alt       String?
+  sortOrder Int      @default(0)
+  isPrimary Boolean  @default(false)
+  createdAt DateTime @default(now())
+
+  product Product @relation(fields: [productId], references: [id], onDelete: Cascade)
+
+  @@index([productId])
+}
+
+// 9. Inventory
+model Inventory {
+  id             String              @id @default(cuid())
+  productId      String
+  changeType     InventoryChangeType
+  quantityChange Int
+  previousStock  Int
+  newStock       Int
+  notes          String?
+  staffId        String?
+  createdAt      DateTime            @default(now())
+
+  product Product @relation(fields: [productId], references: [id], onDelete: Cascade)
+
+  @@index([productId])
+  @@index([createdAt])
+}
+
+// 10. ServiceCategory
+model ServiceCategory {
+  id                  String   @id @default(cuid())
+  name                String
+  slug                String   @unique
+  description         String
+  icon                String?
+  estimatedTurnaround String   @default("24 - 48 Hours")
+  baseInspectionFee   Float    @default(0)
+  isActive            Boolean  @default(true)
+  sortOrder           Int      @default(0)
+  createdAt           DateTime @default(now())
+  updatedAt           DateTime @updatedAt
+
+  serviceBookings ServiceBooking[]
+
+  @@index([slug])
+  @@index([isActive])
+}
+
+// 11. ServiceBooking
+model ServiceBooking {
+  id                 String        @id @default(cuid())
+  bookingNumber      String        @unique // MM-SRV-2026-00001
+  customerId         String
+  addressId          String
+  serviceCategoryId  String
+  brand              String
+  model              String
+  problemCategory    String
+  problemDescription String
+  status             ServiceStatus @default(PENDING_PAYMENT)
+  distanceKm         Float
+  pickupFee          Float         @default(50.0)
+  pickupFeePaid      Boolean       @default(false)
+  technicianId       String?
+  inspectionNotes    String?
+  createdAt          DateTime      @default(now())
+  updatedAt          DateTime      @updatedAt
+
+  customer        Customer               @relation(fields: [customerId], references: [id])
+  address         Address                @relation(fields: [addressId], references: [id])
+  serviceCategory ServiceCategory        @relation(fields: [serviceCategoryId], references: [id])
+  technician      Staff?                 @relation(fields: [technicianId], references: [id])
+  images          ServiceBookingImage[]
+  pickupRequest   PickupRequest?
+  quotation       RepairQuotation?
+  delivery        Delivery?
+  statusHistory   ServiceStatusHistory[]
+  payments        Payment[]
+  reviews         Review[]
+
+  @@index([bookingNumber])
+  @@index([customerId])
+  @@index([status])
+  @@index([serviceCategoryId])
+  @@index([technicianId])
+}
+
+// 12. ServiceBookingImage
+model ServiceBookingImage {
+  id        String   @id @default(cuid())
+  bookingId String
+  url       String
+  publicId  String?
+  caption   String?
+  imageType String   @default("DEVICE_CONDITION") // DEVICE_CONDITION, DAMAGE_PROOF, REPAIR_PROOF
+  createdAt DateTime @default(now())
+
+  booking ServiceBooking @relation(fields: [bookingId], references: [id], onDelete: Cascade)
+
+  @@index([bookingId])
+}
+
+// 13. PickupRequest
+model PickupRequest {
+  id            String    @id @default(cuid())
+  bookingId     String    @unique
+  staffId       String?
+  scheduledDate DateTime?
+  completedDate DateTime?
+  status        String    @default("PENDING") // PENDING, ASSIGNED, PICKED_UP, CANCELLED
+  notes         String?
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @updatedAt
+
+  booking ServiceBooking @relation(fields: [bookingId], references: [id], onDelete: Cascade)
+  staff   Staff?         @relation(fields: [staffId], references: [id])
+
+  @@index([bookingId])
+  @@index([staffId])
+  @@index([status])
+}
+
+// 14. RepairQuotation
+model RepairQuotation {
+  id                    String    @id @default(cuid())
+  bookingId             String    @unique
+  totalParts            Float     @default(0)
+  totalLabour           Float     @default(0)
+  tax                   Float     @default(0)
+  totalAmount           Float     @default(0)
+  isApproved            Boolean?  // null = pending, true = approved, false = rejected
+  customerDecisionNotes String?
+  approvedAt            DateTime?
+  rejectedAt            DateTime?
+  createdAt             DateTime  @default(now())
+  updatedAt             DateTime  @updatedAt
+
+  booking ServiceBooking        @relation(fields: [bookingId], references: [id], onDelete: Cascade)
+  items   RepairQuotationItem[]
+
+  @@index([bookingId])
+}
+
+// 15. RepairQuotationItem
+model RepairQuotationItem {
+  id          String   @id @default(cuid())
+  quotationId String
+  itemType    String   @default("PART") // PART, LABOUR
+  description String
+  quantity    Int      @default(1)
+  unitPrice   Float
+  total       Float
+  createdAt   DateTime @default(now())
+
+  quotation RepairQuotation @relation(fields: [quotationId], references: [id], onDelete: Cascade)
+
+  @@index([quotationId])
+}
+
+// 16. ServiceStatusHistory
+model ServiceStatusHistory {
+  id        String        @id @default(cuid())
+  bookingId String
+  status    ServiceStatus
+  title     String
+  comment   String?
+  changedBy String?
+  createdAt DateTime      @default(now())
+
+  booking ServiceBooking @relation(fields: [bookingId], references: [id], onDelete: Cascade)
+
+  @@index([bookingId])
+  @@index([createdAt])
+}
+
+// 17. ProductOrder
+model ProductOrder {
+  id           String       @id @default(cuid())
+  orderNumber  String       @unique // MM-ORD-2026-00001
+  customerId   String
+  addressId    String
+  deliveryType DeliveryType @default(DELIVERY)
+  distanceKm   Float?
+  subtotal     Float
+  discount     Float        @default(0)
+  deliveryFee  Float        @default(0)
+  totalAmount  Float
+  couponId     String?
+  status       OrderStatus  @default(PENDING_PAYMENT)
+  notes        String?
+  createdAt    DateTime     @default(now())
+  updatedAt    DateTime     @updatedAt
+
+  customer Customer    @relation(fields: [customerId], references: [id])
+  address  Address     @relation(fields: [addressId], references: [id])
+  coupon   Coupon?     @relation(fields: [couponId], references: [id])
+  items    OrderItem[]
+  delivery Delivery?
+  payments Payment[]
+  refunds  Refund[]
+
+  @@index([orderNumber])
+  @@index([customerId])
+  @@index([status])
+}
+
+// 18. OrderItem
+model OrderItem {
+  id          String   @id @default(cuid())
+  orderId     String
+  productId   String
+  productName String
+  productSku  String
+  price       Float
+  quantity    Int
+  total       Float
+  createdAt   DateTime @default(now())
+
+  order   ProductOrder @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  product Product      @relation(fields: [productId], references: [id])
+
+  @@index([orderId])
+  @@index([productId])
+}
+
+// 19. Delivery
+model Delivery {
+  id            String       @id @default(cuid())
+  orderId       String?      @unique
+  bookingId     String?      @unique
+  staffId       String?
+  deliveryType  DeliveryType @default(DELIVERY)
+  scheduledDate DateTime?
+  deliveredDate DateTime?
+  status        String       @default("PENDING") // PENDING, ASSIGNED, OUT_FOR_DELIVERY, DELIVERED, FAILED
+  trackingNotes String?
+  createdAt     DateTime     @default(now())
+  updatedAt     DateTime     @updatedAt
+
+  order   ProductOrder?   @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  booking ServiceBooking? @relation(fields: [bookingId], references: [id], onDelete: Cascade)
+  staff   Staff?          @relation(fields: [staffId], references: [id])
+
+  @@index([orderId])
+  @@index([bookingId])
+  @@index([staffId])
+  @@index([status])
+}
+
+// 20. Payment
+model Payment {
+  id               String         @id @default(cuid())
+  paymentNumber    String         @unique // MM-PAY-2026-00001
+  paymentType      PaymentType
+  amount           Float
+  currency         String         @default("INR")
+  gateway          PaymentGateway @default(RAZORPAY)
+  gatewayOrderId   String?
+  gatewayPaymentId String?
+  gatewaySignature String?
+  status           PaymentStatus  @default(PENDING)
+  method           String?        @default("UPI") // UPI, CARD, NETBANKING, WALLET
+  bookingId        String?
+  orderId          String?
+  metadata         Json?
+  idempotencyKey   String?        @unique
+  createdAt        DateTime       @default(now())
+  updatedAt        DateTime       @updatedAt
+
+  booking ServiceBooking? @relation(fields: [bookingId], references: [id])
+  order   ProductOrder?   @relation(fields: [orderId], references: [id])
+  refunds Refund[]
+
+  @@index([paymentNumber])
+  @@index([bookingId])
+  @@index([orderId])
+  @@index([status])
+  @@index([gatewayPaymentId])
+}
+
+// 21. Refund
+model Refund {
+  id              String   @id @default(cuid())
+  paymentId       String
+  orderId         String?
+  bookingId       String?
+  amount          Float
+  reason          String
+  gatewayRefundId String?
+  status          String   @default("PENDING") // PENDING, PROCESSED, FAILED
+  processedAt     DateTime?
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
+
+  payment Payment       @relation(fields: [paymentId], references: [id], onDelete: Cascade)
+  order   ProductOrder? @relation(fields: [orderId], references: [id])
+
+  @@index([paymentId])
+}
+
+// 22. Coupon
+model Coupon {
+  id             String       @id @default(cuid())
+  code           String       @unique
+  description    String?
+  discountType   DiscountType @default(PERCENTAGE)
+  discountValue  Float
+  minOrderAmount Float        @default(0)
+  maxDiscount    Float?
+  startDate      DateTime     @default(now())
+  endDate        DateTime
+  usageLimit     Int?
+  usedCount      Int          @default(0)
+  isActive       Boolean      @default(true)
+  createdAt      DateTime     @default(now())
+  updatedAt      DateTime     @updatedAt
+
+  orders ProductOrder[]
+
+  @@index([code])
+  @@index([isActive])
+}
+
+// 23. Review
+model Review {
+  id         String   @id @default(cuid())
+  customerId String
+  productId  String?
+  bookingId  String?
+  rating     Int      @default(5)
+  title      String?
+  comment    String
+  isApproved Boolean  @default(true)
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
+
+  customer Customer        @relation(fields: [customerId], references: [id])
+  product  Product?        @relation(fields: [productId], references: [id])
+  booking  ServiceBooking? @relation(fields: [bookingId], references: [id])
+
+  @@index([productId])
+  @@index([bookingId])
+  @@index([isApproved])
+}
+
+// 24. Notification
+model Notification {
+  id         String   @id @default(cuid())
+  userId     String?
+  customerId String?
+  type       String   @default("SYSTEM") // BOOKING_UPDATE, ORDER_UPDATE, PAYMENT_UPDATE, SYSTEM
+  title      String
+  message    String
+  channel    String   @default("IN_APP") // EMAIL, WHATSAPP, IN_APP
+  isRead     Boolean  @default(false)
+  payload    Json?
+  createdAt  DateTime @default(now())
+
+  user     User?     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  customer Customer? @relation(fields: [customerId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@index([customerId])
+  @@index([isRead])
+}
+
+// 25. BusinessSettings
+model BusinessSettings {
+  id                    String   @id @default("default")
+  shopName              String   @default("Mustafa Mobiles")
+  address               String   @default("No. 5, Maraimalai Adigal Street, Near PKM Sports, Subramaniyapuram, Sangillyandapuram, Tiruchirappalli, Tamil Nadu - 620020")
+  latitude              Float    @default(10.7868911)
+  longitude             Float    @default(78.7003777)
+  googleMapsUrl         String   @default("https://maps.app.goo.gl/b7Yb9sz7X8rMwiSX6")
+  maxServiceRadiusKm    Float    @default(20.0)
+  pickupFee             Float    @default(50.0)
+  baseDeliveryFee       Float    @default(40.0)
+  freeDeliveryThreshold Float    @default(999.0)
+  contactPhone          String   @default("+91 63801 66056")
+  whatsappNumber        String   @default("916380166056")
+  contactEmail          String   @default("support@mustafamobile.com")
+  workingHours          String   @default("Monday - Saturday: 9:30 AM - 10:00 PM (Sunday Closed)")
+  paymentGateway        String   @default("RAZORPAY")
+  isPaymentTestMode     Boolean  @default(true)
+  razorpayKeyId         String?  @default("rzp_test_mustafamobile")
+  razorpayKeySecret     String?  @default("rzp_secret_key_mock_2026")
+  cashfreeAppId         String?
+  cashfreeSecretKey     String?
+  bankAccountName       String?  @default("Mustafa Mobile")
+  bankAccountNumber     String?  @default("500101013142921")
+  bankName              String?  @default("City Union Bank")
+  bankIfsc              String?  @default("CIUB0000026")
+  bankBranch            String?  @default("Manapparai")
+  businessUpiId         String?  @default("azar1823@slc")
+  isStorePickupEnabled  Boolean  @default(true)
+  termsAndConditions    String?
+  returnPolicy          String?
+  updatedAt             DateTime @updatedAt
+}
+
+// 26. AuditLog
+model AuditLog {
+  id         String   @id @default(cuid())
+  userId     String?
+  action     String
+  entityType String
+  entityId   String?
+  details    Json?
+  ipAddress  String?
+  userAgent  String?
+  createdAt  DateTime @default(now())
+
+  user User? @relation(fields: [userId], references: [id], onDelete: SetNull)
+
+  @@index([userId])
+  @@index([entityType])
+  @@index([createdAt])
+}

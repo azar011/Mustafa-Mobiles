@@ -1,0 +1,720 @@
+"use client";
+
+import React, { useState, useEffect, Suspense } from "react";
+import { useCart } from "@/context/CartContext";
+import { formatINR } from "@/lib/utils";
+import { PaymentModal } from "@/components/PaymentModal";
+import Link from "next/link";
+import { useRouter, useSearchParams } from "next/navigation";
+import {
+  ShoppingBag,
+  MapPin,
+  CreditCard,
+  CheckCircle2,
+  AlertTriangle,
+  ArrowRight,
+  ArrowLeft,
+  Loader2,
+  Navigation,
+  ShieldCheck,
+  Truck,
+  Building2,
+  Printer,
+  ExternalLink,
+  User,
+} from "lucide-react";
+
+export default function CheckoutPage() {
+  return (
+    <Suspense
+      fallback={
+        <div className="py-24 text-center">
+          <Loader2 className="w-8 h-8 animate-spin text-[#155EEF] mx-auto" />
+          <p className="text-xs text-slate-500 mt-2">Loading Checkout...</p>
+        </div>
+      }
+    >
+      <CheckoutContent />
+    </Suspense>
+  );
+}
+
+function CheckoutContent() {
+  const router = useRouter();
+  const searchParams = useSearchParams();
+  const couponFromUrl = searchParams.get("coupon") || "";
+
+  const { items, subtotal, clearCart } = useCart();
+
+  // Delivery options: 'DELIVERY' | 'STORE_PICKUP'
+  const [deliveryType, setDeliveryType] = useState<"DELIVERY" | "STORE_PICKUP">("DELIVERY");
+
+  // Customer state
+  const [customer, setCustomer] = useState<any>(null);
+  const [customerName, setCustomerName] = useState("");
+  const [customerPhone, setCustomerPhone] = useState("");
+  const [customerEmail, setCustomerEmail] = useState("");
+
+  // Auto-fetch logged in customer on mount to pre-fill details
+  useEffect(() => {
+    fetch("/api/auth/customer/me")
+      .then((res) => res.json())
+      .then((data) => {
+        if (data.customer) {
+          setCustomer(data.customer);
+          setCustomerName(data.customer.name || "");
+          setCustomerPhone(data.customer.phone || "");
+          setCustomerEmail(data.customer.email || "");
+
+          if (data.customer.addresses && data.customer.addresses.length > 0) {
+            const defAddr =
+              data.customer.addresses.find((a: any) => a.isDefault) ||
+              data.customer.addresses[0];
+            setDoorNo(defAddr.doorNo || "");
+            setStreet(defAddr.street || "");
+            setArea(defAddr.area || "");
+            setCity(defAddr.city || "Tiruchirappalli");
+            setDistrict(defAddr.district || "Tiruchirappalli");
+            setPincode(defAddr.pincode || "620020");
+            if (defAddr.latitude && defAddr.longitude) {
+              setLatitude(defAddr.latitude);
+              setLongitude(defAddr.longitude);
+            }
+          }
+        }
+      })
+      .catch(() => {});
+  }, []);
+
+  // Address state
+  const [doorNo, setDoorNo] = useState("");
+  const [street, setStreet] = useState("");
+  const [area, setArea] = useState("");
+  const [city, setCity] = useState("Tiruchirappalli");
+  const [district, setDistrict] = useState("Tiruchirappalli");
+  const [pincode, setPincode] = useState("620020");
+  const [latitude, setLatitude] = useState<number | null>(null);
+  const [longitude, setLongitude] = useState<number | null>(null);
+  const [hasGps, setHasGps] = useState(false);
+  const [notes, setNotes] = useState("");
+
+  // Distance validation state
+  const [validatingDistance, setValidatingDistance] = useState(false);
+  const [distanceInfo, setDistanceInfo] = useState<any>(null);
+  const [isLocating, setIsLocating] = useState(false);
+
+  // Payment & Order state
+  const [isSubmitting, setIsSubmitting] = useState(false);
+  const [paymentOrder, setPaymentOrder] = useState<any>(null);
+  const [isPaymentModalOpen, setIsPaymentModalOpen] = useState(false);
+  const [confirmedOrder, setConfirmedOrder] = useState<any>(null);
+  const [error, setError] = useState<string | null>(null);
+
+  // Handle GPS location capture
+  const handleGetLocation = () => {
+    if (!navigator.geolocation) return;
+    setIsLocating(true);
+    navigator.geolocation.getCurrentPosition(
+      async (pos) => {
+        const lat = pos.coords.latitude;
+        const lng = pos.coords.longitude;
+        setLatitude(lat);
+        setLongitude(lng);
+        setHasGps(true);
+        setIsLocating(false);
+        await checkDeliveryDistance({
+          lat,
+          lng,
+          hasGps: true,
+          doorNo,
+          street,
+          area,
+          city,
+          pincode,
+        });
+      },
+      () => {
+        setIsLocating(false);
+        setHasGps(false);
+        alert("GPS location unavailable. Distance will be calculated directly from your address and pincode.");
+      },
+      { timeout: 10000, enableHighAccuracy: true }
+    );
+  };
+
+  const checkDeliveryDistance = async (opts: {
+    lat?: number | null;
+    lng?: number | null;
+    hasGps?: boolean;
+    doorNo?: string;
+    street?: string;
+    area?: string;
+    city?: string;
+    pincode?: string;
+  }) => {
+    setValidatingDistance(true);
+    try {
+      const res = await fetch("/api/distance/validate", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          latitude: opts.lat,
+          longitude: opts.lng,
+          hasGps: opts.hasGps,
+          doorNo: opts.doorNo,
+          street: opts.street,
+          area: opts.area,
+          city: opts.city,
+          pincode: opts.pincode,
+        }),
+      });
+      const data = await res.json();
+      setDistanceInfo(data);
+      if (data.customerLatitude && data.customerLongitude) {
+        setLatitude(data.customerLatitude);
+        setLongitude(data.customerLongitude);
+      }
+      return data;
+    } catch {
+      return null;
+    } finally {
+      setValidatingDistance(false);
+    }
+  };
+
+  useEffect(() => {
+    if (deliveryType === "DELIVERY") {
+      checkDeliveryDistance({
+        lat: latitude,
+        lng: longitude,
+        hasGps,
+        doorNo,
+        street,
+        area,
+        city,
+        pincode,
+      });
+    }
+  }, [deliveryType, pincode, area]);
+
+  const handleProceedToPayment = async () => {
+    if (!customerName || !customerPhone) {
+      setError("Please fill in your name and 10-digit mobile number.");
+      return;
+    }
+    if (customerPhone.replace(/\D/g, "").length < 10) {
+      setError("Please enter a valid 10-digit phone number.");
+      return;
+    }
+
+    if (deliveryType === "DELIVERY") {
+      if (!doorNo || !area || !city) {
+        setError("Please provide your delivery house number, area, and city.");
+        return;
+      }
+      if (distanceInfo && !distanceInfo.allowed) {
+        setError(
+          `Home delivery is available only within ${distanceInfo.maxRadiusKm} KM of Mustafa Mobile. Please switch to In-Store Pickup.`
+        );
+        return;
+      }
+    }
+
+    setIsSubmitting(true);
+    setError(null);
+
+    try {
+      const payload = {
+        customerName,
+        customerPhone,
+        customerEmail,
+        items: items.map((i) => ({ productId: i.productId, quantity: i.quantity })),
+        deliveryType,
+        doorNo: deliveryType === "DELIVERY" ? doorNo : "Shop Pickup Counter",
+        street,
+        area: deliveryType === "DELIVERY" ? area : "Tiruchirappalli",
+        city,
+        district,
+        state: "Tamil Nadu",
+        pincode,
+        latitude,
+        longitude,
+        couponCode: couponFromUrl || undefined,
+        notes,
+      };
+
+      const res = await fetch("/api/orders", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(payload),
+      });
+
+      const data = await res.json();
+
+      if (!res.ok || !data.success) {
+        throw new Error(data.message || data.error || "Failed to process order.");
+      }
+
+      setConfirmedOrder(data.order);
+      setPaymentOrder(data.paymentOrder);
+      setIsPaymentModalOpen(true);
+    } catch (err: any) {
+      setError(err.message || "Failed to place order.");
+    } finally {
+      setIsSubmitting(false);
+    }
+  };
+
+  const handlePaymentSuccess = (result: { paymentId: string; transactionId: string }) => {
+    setIsPaymentModalOpen(false);
+    setConfirmedOrder((prev: any) => ({
+      ...prev,
+      status: "ORDER_CONFIRMED",
+      transactionId: result.transactionId,
+    }));
+    clearCart();
+  };
+
+  if (items.length === 0 && !confirmedOrder) {
+    return (
+      <div className="max-w-md mx-auto py-24 px-4 text-center space-y-4">
+        <div className="w-16 h-16 rounded-3xl bg-slate-100 text-slate-400 flex items-center justify-center mx-auto">
+          <ShoppingBag className="w-8 h-8 stroke-[1.5]" />
+        </div>
+        <h2 className="text-xl font-black text-slate-900">Your cart is empty</h2>
+        <p className="text-xs text-slate-500">Add accessories or smartphones to proceed with checkout.</p>
+        <Link
+          href="/shop"
+          className="inline-block px-6 py-3 bg-[#155EEF] hover:bg-blue-700 text-white rounded-xl text-xs font-bold shadow-xs transition-colors"
+        >
+          Return to Shop
+        </Link>
+      </div>
+    );
+  }
+
+  // ORDER CONFIRMED RECEIPT SCREEN
+  if (confirmedOrder && confirmedOrder.status === "ORDER_CONFIRMED") {
+    return (
+      <div className="max-w-2xl mx-auto px-4 py-12 space-y-6">
+        <div className="bg-white rounded-3xl p-8 border border-slate-200 shadow-xs text-center space-y-6">
+          <div className="w-16 h-16 rounded-full bg-emerald-100 text-emerald-600 flex items-center justify-center mx-auto">
+            <CheckCircle2 className="w-10 h-10" />
+          </div>
+
+          <div className="space-y-1">
+            <span className="px-3.5 py-1 rounded-full bg-emerald-50 text-emerald-700 font-bold text-xs uppercase tracking-wider border border-emerald-200">
+              Payment Verified & Order Confirmed
+            </span>
+            <h1 className="text-3xl font-black text-slate-900 mt-2">
+              #{confirmedOrder.orderNumber}
+            </h1>
+            <p className="text-xs text-slate-500 font-mono">
+              Transaction ID: {confirmedOrder.transactionId || "Verified via UPI"}
+            </p>
+          </div>
+
+          <div className="border border-slate-200 rounded-2xl p-5 bg-slate-50/60 text-left text-xs space-y-3">
+            <div className="flex justify-between border-b border-slate-200 pb-2 font-bold text-slate-800">
+              <span>Delivery Method</span>
+              <span>{deliveryType === "DELIVERY" ? "20 KM Doorstep Delivery" : "In-Store Pickup"}</span>
+            </div>
+            <div className="flex justify-between">
+              <span className="text-slate-500">Customer Name</span>
+              <span className="font-bold text-slate-900">{customerName}</span>
+            </div>
+            <div className="flex justify-between">
+              <span className="text-slate-500">Phone Number</span>
+              <span className="font-bold text-slate-900">+91 {customerPhone}</span>
+            </div>
+            <div className="flex justify-between border-t border-slate-200 pt-2 font-bold text-slate-900 text-sm">
+              <span>Total Amount Paid</span>
+              <span>{formatINR(confirmedOrder.totalAmount)}</span>
+            </div>
+          </div>
+
+          <div className="flex flex-col sm:flex-row gap-3 justify-center">
+            <Link
+              href={`/track?orderNumber=${confirmedOrder.orderNumber}&phone=${customerPhone}`}
+              className="px-6 py-3 rounded-xl bg-[#155EEF] hover:bg-blue-700 text-white font-bold text-xs shadow-xs transition-colors"
+            >
+              Track Order Live
+            </Link>
+            <button
+              type="button"
+              onClick={() => window.print()}
+              className="px-6 py-3 rounded-xl border border-slate-200 hover:bg-slate-50 text-slate-700 font-bold text-xs flex items-center justify-center gap-1.5 transition-colors"
+            >
+              <Printer className="w-4 h-4" />
+              Print Receipt
+            </button>
+            <Link
+              href="/"
+              className="px-6 py-3 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-800 font-bold text-xs transition-colors"
+            >
+              Return Home
+            </Link>
+          </div>
+        </div>
+      </div>
+    );
+  }
+
+  return (
+    <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-10 space-y-8">
+      <div>
+        <h1 className="text-3xl font-black text-slate-900 tracking-tight">Checkout</h1>
+        <p className="text-xs sm:text-sm text-slate-500 mt-1">
+          Complete your product order with instant UPI & card settlement.
+        </p>
+      </div>
+
+      {error && (
+        <div className="p-4 bg-red-50 border border-red-200 rounded-2xl text-red-700 text-sm flex items-center gap-3">
+          <AlertTriangle className="w-5 h-5 shrink-0" />
+          <span>{error}</span>
+        </div>
+      )}
+
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
+        {/* Left Form */}
+        <div className="lg:col-span-8 space-y-6">
+          {/* Account Status / Fast Sign-In Banner */}
+          {customer ? (
+            <div className="p-4 bg-blue-50/80 border border-blue-200 rounded-2xl flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs">
+              <div className="flex items-center gap-2.5 text-blue-950">
+                <div className="w-8 h-8 rounded-full bg-[#155EEF] text-white flex items-center justify-center font-black">
+                  {customer.name?.charAt(0) || "U"}
+                </div>
+                <div>
+                  <span className="font-bold block">
+                    Signed in as {customer.name} ({customer.phone})
+                  </span>
+                  <span className="text-[11px] text-blue-700">
+                    Your orders and tracking records will be saved to your Mustafa Mobile account.
+                  </span>
+                </div>
+              </div>
+              <Link
+                href="/account"
+                className="px-3 py-1.5 rounded-lg border border-blue-300 text-[#155EEF] font-bold text-xs hover:bg-blue-100 transition-colors shrink-0 self-start sm:self-auto"
+              >
+                View Account
+              </Link>
+            </div>
+          ) : (
+            <div className="p-4 bg-slate-50 border border-slate-200 rounded-2xl flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs text-slate-700">
+              <div className="flex items-center gap-2.5">
+                <div className="w-8 h-8 rounded-full bg-slate-200 text-slate-600 flex items-center justify-center">
+                  <User className="w-4 h-4 text-[#155EEF]" />
+                </div>
+                <div>
+                  <span className="font-bold text-slate-900 block">
+                    Have a Mustafa Mobile Account?
+                  </span>
+                  <span className="text-[11px] text-slate-500">
+                    Sign in with Google or Phone to auto-fill your saved address and speed up checkout.
+                  </span>
+                </div>
+              </div>
+              <Link
+                href="/account"
+                className="px-3.5 py-2 rounded-xl bg-[#155EEF] hover:bg-[#0040C1] text-white font-bold text-xs transition-colors shrink-0 self-start sm:self-auto shadow-xs"
+              >
+                Sign In / Register
+              </Link>
+            </div>
+          )}
+
+          {/* 1. Customer Information */}
+          <div className="bg-white p-6 sm:p-7 rounded-3xl border border-slate-200 shadow-xs space-y-4">
+            <h3 className="font-bold text-slate-900 text-base">1. Customer Information</h3>
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+              <div>
+                <label className="block text-xs font-bold text-slate-700 mb-1">Full Name *</label>
+                <input
+                  type="text"
+                  required
+                  placeholder="e.g. Ankit Sharma"
+                  value={customerName}
+                  onChange={(e) => setCustomerName(e.target.value)}
+                  className="w-full px-4 py-2.5 rounded-xl border border-slate-300 text-xs text-slate-900 focus:outline-none focus:ring-2 focus:ring-[#155EEF] shadow-xs"
+                />
+              </div>
+              <div>
+                <label className="block text-xs font-bold text-slate-700 mb-1">Mobile Phone (10 Digits) *</label>
+                <input
+                  type="tel"
+                  maxLength={10}
+                  required
+                  placeholder="e.g. 9826012345"
+                  value={customerPhone}
+                  onChange={(e) => setCustomerPhone(e.target.value)}
+                  className="w-full px-4 py-2.5 rounded-xl border border-slate-300 text-xs text-slate-900 focus:outline-none focus:ring-2 focus:ring-[#155EEF] shadow-xs"
+                />
+              </div>
+              <div className="sm:col-span-2">
+                <label className="block text-xs font-bold text-slate-700 mb-1">Email Address (Optional)</label>
+                <input
+                  type="email"
+                  placeholder="e.g. ankit@example.com"
+                  value={customerEmail}
+                  onChange={(e) => setCustomerEmail(e.target.value)}
+                  className="w-full px-4 py-2.5 rounded-xl border border-slate-300 text-xs text-slate-900 focus:outline-none focus:ring-2 focus:ring-[#155EEF] shadow-xs"
+                />
+              </div>
+            </div>
+          </div>
+
+          {/* 2. Delivery Method (20 KM Check) */}
+          <div className="bg-white p-6 sm:p-7 rounded-3xl border border-slate-200 shadow-xs space-y-5">
+            <h3 className="font-bold text-slate-900 text-base">2. Fulfillment Method</h3>
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <button
+                type="button"
+                onClick={() => setDeliveryType("DELIVERY")}
+                className={`p-4 rounded-2xl border text-left flex items-start gap-3 transition-all ${
+                  deliveryType === "DELIVERY"
+                    ? "border-[#155EEF] bg-blue-50/50 ring-2 ring-[#155EEF]/20"
+                    : "border-slate-200 hover:border-slate-300 bg-white"
+                }`}
+              >
+                <Truck className="w-5 h-5 text-[#155EEF] shrink-0 mt-0.5" />
+                <div>
+                  <h4 className="font-bold text-sm text-slate-900">Doorstep Home Delivery</h4>
+                  <p className="text-xs text-slate-500">Within 20 KM of Mustafa Mobile shop.</p>
+                </div>
+              </button>
+
+              <button
+                type="button"
+                onClick={() => setDeliveryType("STORE_PICKUP")}
+                className={`p-4 rounded-2xl border text-left flex items-start gap-3 transition-all ${
+                  deliveryType === "STORE_PICKUP"
+                    ? "border-[#155EEF] bg-blue-50/50 ring-2 ring-[#155EEF]/20"
+                    : "border-slate-200 hover:border-slate-300 bg-white"
+                }`}
+              >
+                <Building2 className="w-5 h-5 text-emerald-600 shrink-0 mt-0.5" />
+                <div>
+                  <h4 className="font-bold text-sm text-slate-900">In-Store Pickup (Free)</h4>
+                  <p className="text-xs text-slate-500">Collect in person from shop in Tiruchirappalli.</p>
+                </div>
+              </button>
+            </div>
+
+            {deliveryType === "DELIVERY" && (
+              <div className="space-y-4 pt-2">
+                <div className="flex items-center justify-between bg-blue-50 border border-blue-200 rounded-2xl p-3.5 text-xs text-blue-900">
+                  <div className="flex items-center gap-2">
+                    <Navigation className="w-4 h-4 text-[#155EEF] animate-pulse" />
+                    <span>Auto-detect GPS for driving distance calculation</span>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={handleGetLocation}
+                    disabled={isLocating}
+                    className="px-3 py-1.5 bg-white border border-blue-200 rounded-lg text-[#155EEF] font-bold hover:bg-blue-50 shadow-xs"
+                  >
+                    {isLocating ? "Locating..." : "Use GPS"}
+                  </button>
+                </div>
+
+                {/* 20 KM Distance Validation Banner */}
+                {distanceInfo && (
+                  <div>
+                    {distanceInfo.allowed ? (
+                      <div className="p-3.5 bg-emerald-50 border border-emerald-200 rounded-2xl text-xs text-emerald-800 flex items-center gap-2">
+                        <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0" />
+                        <span>
+                          Eligible for Doorstep Delivery! ({distanceInfo.distanceKm} KM from Mustafa Mobiles, Tiruchirappalli).
+                        </span>
+                      </div>
+                    ) : (
+                      <div className="p-4 bg-red-50 border-2 border-red-300 rounded-2xl text-xs text-red-900 space-y-2">
+                        <div className="flex items-start gap-2 font-bold">
+                          <AlertTriangle className="w-4 h-4 text-red-600 shrink-0 mt-0.5" />
+                          <span>Distance Limit Exceeded ({distanceInfo.distanceKm} KM)</span>
+                        </div>
+                        <p className="leading-relaxed">
+                          Home delivery is available only within 20 KM of Mustafa Mobile. Please switch to In-Store Pickup to purchase.
+                        </p>
+                        <div className="pt-1">
+                          <button
+                            type="button"
+                            onClick={() => setDeliveryType("STORE_PICKUP")}
+                            className="px-3.5 py-1.5 rounded-xl bg-slate-900 hover:bg-slate-800 text-white font-bold text-xs"
+                          >
+                            Switch to In-Store Pickup
+                          </button>
+                        </div>
+                      </div>
+                    )}
+                  </div>
+                )}
+
+                {/* Saved Address Quick Selection */}
+                {customer?.addresses && customer.addresses.length > 0 && (
+                  <div className="space-y-1.5 p-3.5 bg-slate-50 rounded-2xl border border-slate-200">
+                    <span className="text-[11px] font-bold text-slate-700 block">
+                      Choose from Your Saved Addresses:
+                    </span>
+                    <div className="flex flex-wrap gap-2">
+                      {customer.addresses.map((addr: any) => (
+                        <button
+                          key={addr.id}
+                          type="button"
+                          onClick={() => {
+                            setDoorNo(addr.doorNo || "");
+                            setStreet(addr.street || "");
+                            setArea(addr.area || "");
+                            setCity(addr.city || "Tiruchirappalli");
+                            setDistrict(addr.district || "Tiruchirappalli");
+                            setPincode(addr.pincode || "620020");
+                            if (addr.latitude && addr.longitude) {
+                              setLatitude(addr.latitude);
+                              setLongitude(addr.longitude);
+                            }
+                          }}
+                          className="px-3 py-1.5 rounded-xl border border-blue-200 bg-white hover:bg-blue-50 text-xs font-bold text-[#155EEF] flex items-center gap-1.5 shadow-xs transition-colors"
+                        >
+                          <MapPin className="w-3.5 h-3.5" />
+                          <span>{addr.label || "Saved"} ({addr.area || addr.city})</span>
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+                )}
+
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                  <div>
+                    <label className="block text-xs font-bold text-slate-700 mb-1">Door / Flat No *</label>
+                    <input
+                      type="text"
+                      required
+                      placeholder="e.g. 104, Sunrise Heights"
+                      value={doorNo}
+                      onChange={(e) => setDoorNo(e.target.value)}
+                      className="w-full px-4 py-2.5 rounded-xl border border-slate-300 text-xs text-slate-900 focus:outline-none focus:ring-2 focus:ring-[#155EEF] shadow-xs"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-xs font-bold text-slate-700 mb-1">Area / Locality *</label>
+                    <input
+                      type="text"
+                      required
+                      placeholder="e.g. Cantonment, Thillai Nagar"
+                      value={area}
+                      onChange={(e) => setArea(e.target.value)}
+                      className="w-full px-4 py-2.5 rounded-xl border border-slate-300 text-xs text-slate-900 focus:outline-none focus:ring-2 focus:ring-[#155EEF] shadow-xs"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-xs font-bold text-slate-700 mb-1">City *</label>
+                    <input
+                      type="text"
+                      required
+                      value={city}
+                      onChange={(e) => setCity(e.target.value)}
+                      className="w-full px-4 py-2.5 rounded-xl border border-slate-300 text-xs text-slate-900 focus:outline-none focus:ring-2 focus:ring-[#155EEF] shadow-xs"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-xs font-bold text-slate-700 mb-1">Pincode *</label>
+                    <input
+                      type="text"
+                      maxLength={6}
+                      required
+                      value={pincode}
+                      onChange={(e) => setPincode(e.target.value)}
+                      className="w-full px-4 py-2.5 rounded-xl border border-slate-300 text-xs text-slate-900 focus:outline-none focus:ring-2 focus:ring-[#155EEF] shadow-xs"
+                    />
+                  </div>
+                </div>
+              </div>
+            )}
+          </div>
+        </div>
+
+        {/* Right Summary */}
+        <div className="lg:col-span-4 space-y-6">
+          <div className="bg-white p-6 sm:p-7 rounded-3xl border border-slate-200 shadow-xs space-y-4">
+            <h3 className="font-bold text-slate-900 text-base">Order Summary</h3>
+            <div className="space-y-3 max-h-60 overflow-y-auto divide-y divide-slate-100 pr-1">
+              {items.map((it) => (
+                <div key={it.productId} className="pt-2 flex items-center justify-between text-xs">
+                  <div>
+                    <p className="font-bold text-slate-900 line-clamp-1">{it.name}</p>
+                    <p className="text-slate-400">Qty: {it.quantity} × {formatINR(it.price)}</p>
+                  </div>
+                  <span className="font-bold text-slate-900">
+                    {formatINR(it.price * it.quantity)}
+                  </span>
+                </div>
+              ))}
+            </div>
+
+            <div className="border-t border-slate-200 pt-4 space-y-2 text-xs text-slate-600">
+              <div className="flex justify-between">
+                <span>Subtotal</span>
+                <span className="font-bold text-slate-900">{formatINR(subtotal)}</span>
+              </div>
+              <div className="flex justify-between">
+                <span>Delivery Charge</span>
+                <span className="font-bold text-slate-900">
+                  {deliveryType === "STORE_PICKUP" || subtotal >= 999 ? "FREE" : "₹40.00"}
+                </span>
+              </div>
+            </div>
+
+            <div className="border-t border-slate-200 pt-3 flex justify-between items-baseline">
+              <span className="font-bold text-slate-900 text-sm">Total Due</span>
+              <span className="font-black text-2xl text-slate-900">
+                {formatINR(subtotal + (deliveryType === "STORE_PICKUP" || subtotal >= 999 ? 0 : 40))}
+              </span>
+            </div>
+
+            <button
+              type="button"
+              onClick={handleProceedToPayment}
+              disabled={isSubmitting || (deliveryType === "DELIVERY" && distanceInfo && !distanceInfo.allowed)}
+              className="w-full py-3.5 rounded-xl bg-[#155EEF] hover:bg-blue-700 text-white font-bold text-xs shadow-xs transition-colors flex items-center justify-center gap-2 disabled:opacity-50"
+            >
+              {isSubmitting ? (
+                <>
+                  <Loader2 className="w-4 h-4 animate-spin" />
+                  <span>Processing...</span>
+                </>
+              ) : (
+                <>
+                  <CreditCard className="w-4 h-4 text-amber-300" />
+                  <span>Pay Now with UPI / Card</span>
+                </>
+              )}
+            </button>
+          </div>
+        </div>
+      </div>
+
+      {/* Embedded Payment Modal */}
+      {isPaymentModalOpen && paymentOrder && (
+        <PaymentModal
+          isOpen={isPaymentModalOpen}
+          onClose={() => setIsPaymentModalOpen(false)}
+          orderData={{
+            amount: paymentOrder.amount,
+            paymentType: "PRODUCT_ORDER",
+            gatewayOrderId: paymentOrder.gatewayOrderId,
+            orderNumber: confirmedOrder?.orderNumber,
+            title: "Product Purchase Payment",
+            businessUpiId: paymentOrder.businessUpiId,
+            bankName: paymentOrder.bankName,
+            bankAccountName: paymentOrder.bankAccountName,
+          }}
+          onSuccess={handlePaymentSuccess}
+        />
+      )}
+    </div>
+  );
+}

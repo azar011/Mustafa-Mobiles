@@ -1,0 +1,29 @@
+import { NextResponse } from "next/server";
+import { getAuthenticatedCustomer } from "@/lib/auth";
+import { prisma } from "@/lib/prisma";
+
+export async function GET() {
+  const customerSession = await getAuthenticatedCustomer();
+  if (!customerSession) {
+    return NextResponse.json({ customer: null });
+  }
+
+  const customer = await prisma.customer.findUnique({
+    where: { id: customerSession.customerId },
+    include: {
+      addresses: true,
+      serviceBookings: {
+        orderBy: { createdAt: "desc" },
+        take: 10,
+        include: { serviceCategory: true, quotation: true },
+      },
+      productOrders: {
+        orderBy: { createdAt: "desc" },
+        take: 10,
+        include: { items: true },
+      },
+    },
+  });
+
+  return NextResponse.json({ customer });
+}
