@@ -78,6 +78,7 @@ export async function PUT(
       data: {
         name: body.name,
         brand: body.brand,
+        sku: body.sku || undefined,
         description: body.description,
         sellingPrice,
         originalPrice,
@@ -91,7 +92,43 @@ export async function PUT(
       },
     });
 
-    return NextResponse.json({ success: true, product: updated });
+    // Update or add product image if provided
+    if (body.imageUrl !== undefined) {
+      const existingPrimaryImage = await prisma.productImage.findFirst({
+        where: { productId: id },
+        orderBy: { sortOrder: "asc" },
+      });
+
+      if (existingPrimaryImage) {
+        await prisma.productImage.update({
+          where: { id: existingPrimaryImage.id },
+          data: {
+            url: body.imageUrl,
+            alt: body.name || existing.name,
+          },
+        });
+      } else if (body.imageUrl) {
+        await prisma.productImage.create({
+          data: {
+            productId: id,
+            url: body.imageUrl,
+            alt: body.name || existing.name,
+            isPrimary: true,
+            sortOrder: 0,
+          },
+        });
+      }
+    }
+
+    const fullProduct = await prisma.product.findUnique({
+      where: { id },
+      include: {
+        category: true,
+        images: { orderBy: { sortOrder: "asc" } },
+      },
+    });
+
+    return NextResponse.json({ success: true, product: fullProduct });
   } catch (error: any) {
     return NextResponse.json({ error: "Failed to update product" }, { status: 500 });
   }

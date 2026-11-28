@@ -17,6 +17,15 @@ import {
   Tag,
 } from "lucide-react";
 
+const PRODUCT_PRESETS = [
+  { label: "Smartphone", url: "https://images.unsplash.com/photo-1598327105666-5b89351aff97?w=800&auto=format&fit=crop&q=80" },
+  { label: "Charger", url: "https://images.unsplash.com/photo-1583863788434-e58a36330cf0?w=800&auto=format&fit=crop&q=80" },
+  { label: "Headphones", url: "https://images.unsplash.com/photo-1505740420928-5e560c06d30e?w=800&auto=format&fit=crop&q=80" },
+  { label: "Earphones", url: "https://images.unsplash.com/photo-1590658268037-6bf12165a8df?w=800&auto=format&fit=crop&q=80" },
+  { label: "Powerbank", url: "https://images.unsplash.com/photo-1609592424109-dd9892f1b177?w=800&auto=format&fit=crop&q=80" },
+  { label: "Phone Case", url: "https://images.unsplash.com/photo-1601784551446-20c9e07cdbdb?w=800&auto=format&fit=crop&q=80" },
+];
+
 export default function AdminProductsPage() {
   const [products, setProducts] = useState<any[]>([]);
   const [categories, setCategories] = useState<any[]>([]);
@@ -36,6 +45,7 @@ export default function AdminProductsPage() {
   const [originalPrice, setOriginalPrice] = useState("");
   const [stock, setStock] = useState("");
   const [imageUrl, setImageUrl] = useState("");
+  const [imgError, setImgError] = useState(false);
   const [isFeatured, setIsFeatured] = useState(false);
   const [warrantyInfo, setWarrantyInfo] = useState("1 Year Brand Warranty");
 
@@ -65,6 +75,7 @@ export default function AdminProductsPage() {
   }, [search]);
 
   const handleOpenModal = (prod: any = null) => {
+    setImgError(false);
     if (prod) {
       setEditingProduct(prod);
       setName(prod.name);
@@ -371,15 +382,77 @@ export default function AdminProductsPage() {
                   />
                 </div>
 
-                <div className="col-span-2">
-                  <label className="block text-slate-700 font-bold mb-1">Product Photograph Image URL</label>
+                <div className="col-span-2 space-y-2 p-3.5 rounded-2xl bg-slate-50 border border-slate-200">
+                  <label className="block text-slate-800 font-bold">Product Photograph Image URL</label>
                   <input
                     type="url"
                     value={imageUrl}
-                    onChange={(e) => setImageUrl(e.target.value)}
-                    placeholder="https://... (Cloudinary or Unsplash direct URL)"
-                    className="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 border border-slate-300 text-slate-900 focus:ring-2 focus:ring-[#155EEF] focus:outline-none"
+                    onChange={(e) => {
+                      setImageUrl(e.target.value);
+                      setImgError(false);
+                    }}
+                    placeholder="https://... (Cloudinary, Unsplash, or direct image URL)"
+                    className="w-full px-3.5 py-2.5 rounded-xl bg-white border border-slate-300 text-slate-900 focus:ring-2 focus:ring-[#155EEF] focus:outline-none"
                   />
+
+                  {/* Preset Pills */}
+                  <div className="space-y-1">
+                    <span className="text-[10px] font-semibold text-slate-500 uppercase tracking-wider">
+                      Quick Preset Images:
+                    </span>
+                    <div className="flex flex-wrap gap-1.5">
+                      {PRODUCT_PRESETS.map((preset) => (
+                        <button
+                          key={preset.label}
+                          type="button"
+                          onClick={() => {
+                            setImageUrl(preset.url);
+                            setImgError(false);
+                          }}
+                          className={`px-2 py-1 rounded-md text-[10px] font-semibold transition-colors cursor-pointer border ${
+                            imageUrl === preset.url
+                              ? "bg-[#155EEF] text-white border-[#155EEF]"
+                              : "bg-white text-slate-600 border-slate-200 hover:border-slate-400"
+                          }`}
+                        >
+                          {preset.label}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+
+                  {/* Live Image Preview Box */}
+                  {imageUrl && (
+                    <div className="mt-2 pt-2 border-t border-slate-200/80 flex items-center gap-3">
+                      <div className="w-16 h-16 rounded-xl overflow-hidden border border-slate-200 bg-white shrink-0 p-1 flex items-center justify-center">
+                        {!imgError ? (
+                          <img
+                            src={imageUrl}
+                            alt="Preview"
+                            onError={() => setImgError(true)}
+                            className="w-full h-full object-contain"
+                          />
+                        ) : (
+                          <div className="w-full h-full flex items-center justify-center bg-red-50 text-red-500 text-[9px] font-bold text-center">
+                            Invalid URL
+                          </div>
+                        )}
+                      </div>
+                      <div className="space-y-0.5 text-[11px]">
+                        <p className="font-bold text-slate-800 flex items-center gap-1">
+                          {!imgError ? (
+                            <>
+                              <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600" />
+                              Live Product Preview Loaded
+                            </>
+                          ) : (
+                            <span className="text-red-600">Failed to load preview</span>
+                          )}
+                        </p>
+                        <p className="text-[10px] text-slate-500 line-clamp-1">{imageUrl}</p>
+                      </div>
+                    </div>
+                  )}
                 </div>
 
                 <div className="col-span-2">

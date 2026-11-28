@@ -220,7 +220,7 @@ export default async function HomePage() {
         {/* 8 Main Service Cards with Real Repair Photography */}
         <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-6">
           {services.map((svc) => {
-            const photoUrl = getServiceImage(svc.slug);
+            const photoUrl = getServiceImage(svc.slug, svc.icon);
             return (
               <div
                 key={svc.id}

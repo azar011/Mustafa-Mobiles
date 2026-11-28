@@ -22,7 +22,7 @@ export async function POST(req: Request) {
     }
 
     const body = await req.json();
-    const { name, description, icon, estimatedTurnaround, baseInspectionFee, sortOrder } = body;
+    const { name, description, icon, imageUrl, estimatedTurnaround, baseInspectionFee, sortOrder } = body;
 
     if (!name || !description) {
       return NextResponse.json({ error: "Name and description are required" }, { status: 400 });
@@ -39,7 +39,7 @@ export async function POST(req: Request) {
         name,
         slug,
         description,
-        icon: icon || "Wrench",
+        icon: imageUrl || icon || "Wrench",
         estimatedTurnaround: estimatedTurnaround || "24 - 48 Hours",
         baseInspectionFee: Number(baseInspectionFee) || 0,
         sortOrder: Number(sortOrder) || 0,

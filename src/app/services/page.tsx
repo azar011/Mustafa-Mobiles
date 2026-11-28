@@ -45,7 +45,7 @@ export default async function ServicesPage() {
       {/* Services Grid with Real Photographs */}
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4 sm:gap-6">
         {services.map((svc) => {
-          const photoUrl = getServiceImage(svc.slug);
+          const photoUrl = getServiceImage(svc.slug, svc.icon);
           return (
             <div
               key={svc.id}

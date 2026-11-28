@@ -52,6 +52,7 @@ export default function BookServicePage() {
   // Step 2: Problem Selection
   const [selectedProblem, setSelectedProblem] = useState(PROBLEM_CATEGORIES[0].name);
   const [selectedServiceId, setSelectedServiceId] = useState<string>("");
+  const [dbServices, setDbServices] = useState<any[]>([]);
   const [problemDescription, setProblemDescription] = useState("");
   const [deviceImageUrls, setDeviceImageUrls] = useState<string[]>([]);
   const [imageInput, setImageInput] = useState("");
@@ -104,7 +105,9 @@ export default function BookServicePage() {
       .then((res) => res.json())
       .then((data) => {
         if (data.services && data.services.length > 0) {
+          setDbServices(data.services);
           setSelectedServiceId(data.services[0].id);
+          setSelectedProblem(data.services[0].name);
         }
       })
       .catch(() => {});
@@ -584,13 +587,16 @@ export default function BookServicePage() {
               Common Problem Category *
             </label>
             <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
-              {PROBLEM_CATEGORIES.map((prob) => {
-                const photoUrl = getServiceImage(prob.slug);
-                const isSelected = selectedProblem === prob.name;
+              {(dbServices.length > 0 ? dbServices : PROBLEM_CATEGORIES).map((prob: any) => {
+                const photoUrl = getServiceImage(prob.slug, prob.icon);
+                const isSelected = selectedServiceId && prob.id ? selectedServiceId === prob.id : selectedProblem === prob.name;
                 return (
                   <div
                     key={prob.id}
-                    onClick={() => setSelectedProblem(prob.name)}
+                    onClick={() => {
+                      setSelectedProblem(prob.name);
+                      if (prob.id) setSelectedServiceId(prob.id);
+                    }}
                     className={`rounded-xl border overflow-hidden cursor-pointer transition-all ${
                       isSelected
                         ? "border-[#155EEF] ring-2 ring-[#d1e0ff] shadow-sm bg-[#eff4ff]/30"

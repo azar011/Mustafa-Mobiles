@@ -82,8 +82,18 @@ export const PRODUCT_FALLBACK_IMAGES: Record<string, string> = {
 
 /**
  * Returns a high-res relevant photograph for any service slug or name
+ * If a custom image URL was uploaded or saved by admin (in svc.icon or customImage), it takes top priority.
  */
-export function getServiceImage(slugOrName?: string): string {
+export function getServiceImage(slugOrName?: string, customImage?: string | null): string {
+  // 1. Direct custom image URL from database
+  if (customImage && (customImage.startsWith("http://") || customImage.startsWith("https://") || customImage.startsWith("/"))) {
+    return customImage;
+  }
+  // 2. If slugOrName itself is a full URL or path
+  if (slugOrName && (slugOrName.startsWith("http://") || slugOrName.startsWith("https://") || slugOrName.startsWith("/"))) {
+    return slugOrName;
+  }
+
   if (!slugOrName) return HERO_TECHNICIAN_IMAGE;
   const key = slugOrName.toLowerCase().trim().replace(/\s+/g, "-");
 

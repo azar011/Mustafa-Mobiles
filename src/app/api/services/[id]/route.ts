@@ -20,7 +20,7 @@ export async function PUT(
       data: {
         name: body.name,
         description: body.description,
-        icon: body.icon,
+        icon: body.imageUrl !== undefined ? body.imageUrl : body.icon,
         estimatedTurnaround: body.estimatedTurnaround,
         baseInspectionFee: body.baseInspectionFee !== undefined ? Number(body.baseInspectionFee) : undefined,
         isActive: body.isActive !== undefined ? Boolean(body.isActive) : undefined,
