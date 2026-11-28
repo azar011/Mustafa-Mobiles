@@ -30,7 +30,7 @@ export async function PUT(
 
     return NextResponse.json({ success: true, service: updated });
   } catch (error: any) {
-    return NextResponse.json({ error: "Failed to update service category" }, { status: 500 });
+    return NextResponse.json({ error: error?.message || "Failed to update service category" }, { status: 500 });
   }
 }
 

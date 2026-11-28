@@ -2,10 +2,14 @@ import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { getAuthenticatedAdmin } from "@/lib/auth";
 
-export async function GET() {
+export async function GET(req: Request) {
   try {
+    const { searchParams } = new URL(req.url);
+    const all = searchParams.get("all");
+    const where: any = all === "true" ? {} : { isActive: true };
+
     const services = await prisma.serviceCategory.findMany({
-      where: { isActive: true },
+      where,
       orderBy: { sortOrder: "asc" },
     });
     return NextResponse.json({ services });
@@ -28,11 +32,21 @@ export async function POST(req: Request) {
       return NextResponse.json({ error: "Name and description are required" }, { status: 400 });
     }
 
-    const slug = name
+    let slug = name
       .toLowerCase()
       .trim()
       .replace(/[^\w\s-]/g, "")
       .replace(/[\s_-]+/g, "-");
+
+    if (!slug) slug = `service-${Date.now().toString().slice(-4)}`;
+
+    const existing = await prisma.serviceCategory.findUnique({
+      where: { slug },
+    });
+
+    if (existing) {
+      slug = `${slug}-${Math.floor(100 + Math.random() * 900)}`;
+    }
 
     const service = await prisma.serviceCategory.create({
       data: {
@@ -50,6 +64,6 @@ export async function POST(req: Request) {
     return NextResponse.json({ success: true, service });
   } catch (error: any) {
     console.error("Create service category error:", error);
-    return NextResponse.json({ error: "Failed to create service category" }, { status: 500 });
+    return NextResponse.json({ error: error?.message || "Failed to create service category" }, { status: 500 });
   }
 }

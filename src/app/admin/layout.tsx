@@ -68,6 +68,7 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
     { name: "2. Pickup Dispatch", href: "/admin/pickup", icon: Truck, badge: "Step 2" },
     { name: "3. Service & Repairs", href: "/admin/repairs", icon: Wrench, badge: "Step 3" },
     { name: "4. Return Delivery", href: "/admin/delivery", icon: MapPin, badge: "Step 4" },
+    { name: "Repair Services", href: "/admin/services", icon: Layers, badge: "Catalog" },
     { name: "Product Orders", href: "/admin/orders", icon: ShoppingBag },
     { name: "Products", href: "/admin/products", icon: Smartphone },
     { name: "Inventory", href: "/admin/inventory", icon: Boxes },

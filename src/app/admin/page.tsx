@@ -19,6 +19,7 @@ import {
   ShieldCheck,
   ChevronRight,
   ExternalLink,
+  Layers,
 } from "lucide-react";
 
 export default function AdminDashboardPage() {
@@ -61,6 +62,13 @@ export default function AdminDashboardPage() {
         </div>
 
         <div className="flex items-center gap-2.5">
+          <Link
+            href="/admin/services"
+            className="px-4 py-2 rounded-xl bg-white hover:bg-slate-50 text-[#101828] font-bold text-xs border border-slate-200 shadow-xs flex items-center gap-1.5 transition-colors"
+          >
+            <Layers className="w-3.5 h-3.5 text-[#155EEF]" />
+            <span>Manage Services</span>
+          </Link>
           <Link
             href="/admin/repairs"
             className="px-4 py-2 rounded-xl bg-[#155EEF] hover:bg-[#0040C1] text-white font-bold text-xs shadow-xs flex items-center gap-1.5 transition-colors"
