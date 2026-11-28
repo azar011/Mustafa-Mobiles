@@ -9,11 +9,11 @@ export const metadata: Metadata = {
     "Expert mobile phone repairs, convenient 20 KM doorstep pickup and delivery, and quality smartphones and mobile accessories at the best prices.",
   icons: {
     icon: [
-      { url: "/logo-website.jpg", sizes: "any" },
-      { url: "/logo.jpg", sizes: "any" },
+      { url: "/icon.png", type: "image/png" },
+      { url: "/favicon.png", type: "image/png" },
     ],
-    shortcut: "/logo-website.jpg",
-    apple: "/logo-website.jpg",
+    shortcut: "/icon.png",
+    apple: "/icon.png",
   },
 };
 
