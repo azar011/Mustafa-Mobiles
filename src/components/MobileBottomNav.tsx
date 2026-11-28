@@ -93,7 +93,7 @@ export function MobileBottomNav() {
             <Link
               key={item.name}
               href={item.href}
-              className="relative z-10 flex flex-col items-center justify-between h-full py-1.5 transition-all duration-300 group select-none"
+              className="relative z-10 flex flex-col items-center justify-center h-full py-1 gap-1 transition-all duration-300 group select-none"
             >
               {/* Icon Container with elevated circular position & bounce */}
               <div
@@ -132,17 +132,6 @@ export function MobileBottomNav() {
               >
                 {item.name}
               </span>
-
-              {/* Animated Indicator Dot below active menu item */}
-              <div className="h-1.5 flex items-center justify-center">
-                <span
-                  className={`rounded-full bg-[#155EEF] transition-all duration-300 ease-[cubic-bezier(0.34,1.56,0.64,1)] ${
-                    item.isActive
-                      ? "w-1.5 h-1.5 opacity-100 scale-100 animate-pulse"
-                      : "w-1 h-1 opacity-0 scale-0"
-                  }`}
-                />
-              </div>
             </Link>
           );
         })}
