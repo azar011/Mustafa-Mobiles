@@ -113,6 +113,7 @@ model User {
   staffProfile    Staff?
   auditLogs       AuditLog[]
   notifications   Notification[]
+  chatMessages    ChatMessage[]
 
   @@index([email])
   @@index([phone])
@@ -148,6 +149,7 @@ model Customer {
   productOrders   ProductOrder[]
   reviews         Review[]
   notifications   Notification[]
+  chatMessages    ChatMessage[]
 
   @@index([phone])
   @@index([email])
@@ -338,6 +340,7 @@ model ServiceBooking {
   statusHistory   ServiceStatusHistory[]
   payments        Payment[]
   reviews         Review[]
+  chatMessages    ChatMessage[]
 
   @@index([bookingNumber])
   @@index([customerId])
@@ -677,5 +680,29 @@ model AuditLog {
 
   @@index([userId])
   @@index([entityType])
+  @@index([createdAt])
+}
+
+// 27. ChatMessage
+model ChatMessage {
+  id         String   @id @default(cuid())
+  customerId String
+  senderType String   @default("CUSTOMER") // "ADMIN" | "CUSTOMER"
+  adminId    String?
+  senderName String
+  message    String
+  isRead     Boolean  @default(false)
+  bookingId  String?
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
+
+  customer Customer        @relation(fields: [customerId], references: [id], onDelete: Cascade)
+  admin    User?           @relation(fields: [adminId], references: [id], onDelete: SetNull)
+  booking  ServiceBooking? @relation(fields: [bookingId], references: [id], onDelete: SetNull)
+
+  @@index([customerId])
+  @@index([senderType])
+  @@index([isRead])
+  @@index([bookingId])
   @@index([createdAt])
 }

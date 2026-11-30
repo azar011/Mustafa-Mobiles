@@ -27,6 +27,7 @@ import {
   AlertCircle,
   Copy,
   Smartphone,
+  MessageSquare,
 } from "lucide-react";
 
 // Exactly requested 4-Stage Owner Process Workflow
@@ -748,6 +749,15 @@ export default function AdminBookingsPage() {
                       </button>
                     )}
 
+                    <Link
+                      href={`/admin/chat?customerId=${b.customerId}&bookingId=${b.id}`}
+                      className="py-2.5 px-3 rounded-xl border border-blue-200 bg-blue-50/70 hover:bg-blue-100 text-[#155EEF] font-bold text-xs flex items-center justify-center gap-1 active:scale-95"
+                      title="Chat with Customer"
+                    >
+                      <MessageSquare className="w-3.5 h-3.5" />
+                      <span>Chat</span>
+                    </Link>
+
                     {b.status === "CANCELLED" && b.pickupFeePaid && (() => {
                       const pmt = (b.payments || []).find((p: any) => p.paymentType === "PICKUP_FEE" || p.amount === b.pickupFee);
                       const ref = pmt?.refunds?.[0] || (b.payments || []).flatMap((p: any) => p.refunds || [])[0];
@@ -890,6 +900,16 @@ export default function AdminBookingsPage() {
                             </button>
                           )}
 
+                          <Link
+                            href={`/admin/chat?customerId=${b.customerId}&bookingId=${b.id}`}
+                            onClick={(e) => e.stopPropagation()}
+                            className="px-2.5 py-1.5 rounded-lg border border-blue-200 bg-blue-50/70 hover:bg-blue-100 text-[#155EEF] font-bold text-xs flex items-center gap-1 shadow-2xs"
+                            title="Chat with Customer"
+                          >
+                            <MessageSquare className="w-3.5 h-3.5" />
+                            <span>Chat</span>
+                          </Link>
+
                           {b.status === "CANCELLED" && b.pickupFeePaid && (() => {
                             const pmt = (b.payments || []).find((p: any) => p.paymentType === "PICKUP_FEE" || p.amount === b.pickupFee);
                             const ref = pmt?.refunds?.[0] || (b.payments || []).flatMap((p: any) => p.refunds || [])[0];
@@ -977,6 +997,15 @@ export default function AdminBookingsPage() {
                       <Phone className="w-3.5 h-3.5" />
                       <span>{selectedBooking.customer?.phone}</span>
                     </a>
+                    <div className="pt-1.5 flex items-center gap-2">
+                      <Link
+                        href={`/admin/chat?customerId=${selectedBooking.customerId}&bookingId=${selectedBooking.id}`}
+                        className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-[#155EEF] hover:bg-[#0040C1] text-white font-bold text-xs shadow-xs transition-colors"
+                      >
+                        <MessageSquare className="w-3.5 h-3.5" />
+                        <span>Chat with Customer</span>
+                      </Link>
+                    </div>
                   </div>
                   <div className="pt-2 border-t border-slate-200 space-y-1">
                     <span className="text-slate-400 font-medium">Pickup Address:</span>

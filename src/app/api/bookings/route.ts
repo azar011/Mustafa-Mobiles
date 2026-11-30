@@ -108,9 +108,8 @@ export async function POST(req: Request) {
       );
     }
 
-    // Verify phone OTP token to block fake bookings
-    const verifiedByEngine = isPhoneVerified(cleanedPhone, verificationToken);
-    const isAuthenticPhone = Boolean(phoneVerified || verifiedByEngine);
+    // Mobile number validated directly (OTP verification no longer mandatory)
+    const isAuthenticPhone = true;
 
     // 2. CRITICAL DISTANCE VALIDATION (20 KM restriction check on backend)
     const distanceCheck = await validateServiceDistance({
@@ -208,15 +207,13 @@ export async function POST(req: Request) {
         },
       });
 
-      // Status history entry with Phone Verification audit trail
+      // Status history entry
       await tx.serviceStatusHistory.create({
         data: {
           bookingId: newBooking.id,
           status: "PENDING_PAYMENT",
-          title: isAuthenticPhone ? "Service Request Created (Verified Mobile ✓)" : "Service Request Created",
-          comment: isAuthenticPhone
-            ? `Customer mobile +91 ${cleanedPhone} verified via OTP. Distance: ${distanceCheck.distanceKm} KM. Mandatory pickup fee ₹${pickupFee} pending.`
-            : `Booking registered. Distance: ${distanceCheck.distanceKm} KM. Mandatory pickup fee ₹${pickupFee} pending.`,
+          title: "Service Request Created",
+          comment: `Booking registered for mobile +91 ${cleanedPhone}. Distance: ${distanceCheck.distanceKm} KM. Mandatory pickup fee ₹${pickupFee} pending.`,
           changedBy: "CUSTOMER",
         },
       });

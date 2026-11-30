@@ -27,6 +27,9 @@ import {
   Save,
   X,
   Check,
+  MessageSquare,
+  Send,
+  Bell,
 } from "lucide-react";
 
 export default function AccountPage() {
@@ -50,8 +53,15 @@ export default function AccountPage() {
   const [googleNameInput, setGoogleNameInput] = useState("");
   const [signingWithGoogle, setSigningWithGoogle] = useState(false);
 
-  // Active dashboard tab: 'BOOKINGS' | 'ORDERS' | 'ADDRESSES' | 'PROFILE'
-  const [activeTab, setActiveTab] = useState<"BOOKINGS" | "ORDERS" | "ADDRESSES" | "PROFILE">("BOOKINGS");
+  // Active dashboard tab: 'BOOKINGS' | 'ORDERS' | 'MESSAGES' | 'ADDRESSES' | 'PROFILE'
+  const [activeTab, setActiveTab] = useState<"BOOKINGS" | "ORDERS" | "MESSAGES" | "ADDRESSES" | "PROFILE">("BOOKINGS");
+
+  // Chat & Notification state
+  const [chatMessages, setChatMessages] = useState<any[]>([]);
+  const [chatInput, setChatInput] = useState("");
+  const [sendingChat, setSendingChat] = useState(false);
+  const [chatUnreadCount, setChatUnreadCount] = useState(0);
+  const [notifications, setNotifications] = useState<any[]>([]);
 
   // Profile edit state
   const [isEditingProfile, setIsEditingProfile] = useState(false);
@@ -59,6 +69,64 @@ export default function AccountPage() {
   const [editEmail, setEditEmail] = useState("");
   const [editPhone, setEditPhone] = useState("");
   const [savingProfile, setSavingProfile] = useState(false);
+
+  const fetchChatMessages = async (markRead = false) => {
+    if (!customer?.id) return;
+    try {
+      const res = await fetch(`/api/chat/messages?customerId=${customer.id}`);
+      const data = await res.json();
+      if (data.success) {
+        setChatMessages(data.messages || []);
+        setChatUnreadCount(data.unreadCount || 0);
+
+        if (markRead && data.unreadCount > 0) {
+          fetch("/api/chat/read", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ customerId: customer.id, reader: "CUSTOMER" }),
+          }).catch(() => {});
+          setChatUnreadCount(0);
+        }
+      }
+    } catch {}
+  };
+
+  const fetchNotifications = async () => {
+    if (!customer?.id) return;
+    try {
+      const res = await fetch(`/api/notifications?customerId=${customer.id}`);
+      const data = await res.json();
+      if (data.success) {
+        setNotifications(data.notifications || []);
+      }
+    } catch {}
+  };
+
+  const handleSendChat = async (e?: React.FormEvent) => {
+    if (e) e.preventDefault();
+    if (!chatInput.trim() || sendingChat || !customer?.id) return;
+    const msg = chatInput.trim();
+    setChatInput("");
+    setSendingChat(true);
+    try {
+      const res = await fetch("/api/chat/messages", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          customerId: customer.id,
+          senderName: customer.name,
+          senderType: "CUSTOMER",
+          message: msg,
+        }),
+      });
+      const data = await res.json();
+      if (data.success && data.message) {
+        setChatMessages((prev) => [...prev, data.message]);
+      }
+    } catch {} finally {
+      setSendingChat(false);
+    }
+  };
 
   const fetchCustomer = () => {
     setLoading(true);
@@ -79,6 +147,17 @@ export default function AccountPage() {
   useEffect(() => {
     fetchCustomer();
   }, []);
+
+  useEffect(() => {
+    if (customer?.id) {
+      fetchChatMessages(activeTab === "MESSAGES");
+      fetchNotifications();
+      const interval = setInterval(() => {
+        fetchChatMessages(activeTab === "MESSAGES");
+      }, 5000);
+      return () => clearInterval(interval);
+    }
+  }, [customer?.id, activeTab]);
 
   // Standard Phone Login / Register Handler
   const handleAuthSubmit = async (e: React.FormEvent) => {
@@ -673,6 +752,24 @@ export default function AccountPage() {
 
         <button
           type="button"
+          onClick={() => setActiveTab("MESSAGES")}
+          className={`px-4 py-2.5 rounded-xl whitespace-nowrap transition-all flex items-center gap-2 relative ${
+            activeTab === "MESSAGES"
+              ? "bg-[#155EEF] text-white shadow-xs"
+              : "text-[#344054] hover:bg-slate-50"
+          }`}
+        >
+          <MessageSquare className="w-4 h-4" />
+          <span>Chat & Support</span>
+          {chatUnreadCount > 0 && (
+            <span className="px-1.5 py-0.2 rounded-full text-[10px] font-black bg-red-500 text-white animate-pulse">
+              {chatUnreadCount}
+            </span>
+          )}
+        </button>
+
+        <button
+          type="button"
           onClick={() => setActiveTab("ADDRESSES")}
           className={`px-4 py-2.5 rounded-xl whitespace-nowrap transition-all flex items-center gap-2 ${
             activeTab === "ADDRESSES"
@@ -940,7 +1037,165 @@ export default function AccountPage() {
           </div>
         )}
 
-        {/* TAB 3: SAVED ADDRESSES */}
+        {/* TAB 3: CHAT & NOTIFICATIONS */}
+        {activeTab === "MESSAGES" && (
+          <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
+            {/* Left 2 Cols: Live Chatbox */}
+            <div className="lg:col-span-2 bg-white rounded-3xl border border-slate-200/90 shadow-xs flex flex-col h-[520px] overflow-hidden">
+              {/* Chat Header */}
+              <div className="p-4 bg-gradient-to-r from-[#101828] via-[#1D2939] to-[#155EEF] text-white flex items-center justify-between shrink-0">
+                <div className="flex items-center gap-3">
+                  <div className="w-10 h-10 rounded-2xl bg-white/10 border border-white/20 flex items-center justify-center font-black text-sm text-white shadow-xs">
+                    MM
+                  </div>
+                  <div>
+                    <h3 className="font-black text-sm flex items-center gap-1.5">
+                      Mustafa Mobiles Support Team
+                      <ShieldCheck className="w-4 h-4 text-blue-300" />
+                    </h3>
+                    <p className="text-[11px] text-emerald-300 font-semibold flex items-center gap-1">
+                      <span className="animate-pulse">●</span> Official Customer Assistance • Online
+                    </p>
+                  </div>
+                </div>
+                <span className="text-[10px] bg-white/10 px-2.5 py-1 rounded-full font-bold">
+                  Trichy Hub
+                </span>
+              </div>
+
+              {/* Message Stream */}
+              <div className="flex-1 overflow-y-auto p-4 space-y-3 bg-[#f8fafc] text-xs">
+                {/* Welcome Message */}
+                <div className="flex items-start gap-2 max-w-[85%]">
+                  <div className="w-7 h-7 rounded-full bg-[#155EEF] text-white flex items-center justify-center font-bold text-[10px] shrink-0 mt-0.5">
+                    MM
+                  </div>
+                  <div className="space-y-1">
+                    <div className="p-3 rounded-2xl rounded-tl-xs bg-white border border-slate-200 text-[#101828] shadow-2xs leading-relaxed">
+                      <p className="font-bold text-[#155EEF] text-[11px] mb-0.5">Mustafa Mobiles Support</p>
+                      <p>
+                        Hello {customer.name}! This is your official chat inbox. Any updates or messages from the shop admin will be delivered directly here. You can also message us below.
+                      </p>
+                    </div>
+                  </div>
+                </div>
+
+                {chatMessages.map((m) => {
+                  const isAdmin = m.senderType === "ADMIN";
+                  return (
+                    <div
+                      key={m.id}
+                      className={`flex items-start gap-2 ${
+                        isAdmin ? "max-w-[85%]" : "max-w-[85%] ml-auto flex-row-reverse"
+                      }`}
+                    >
+                      {isAdmin && (
+                        <div className="w-7 h-7 rounded-full bg-[#155EEF] text-white flex items-center justify-center font-bold text-[10px] shrink-0 mt-0.5">
+                          MM
+                        </div>
+                      )}
+                      <div className="space-y-1">
+                        <div
+                          className={`p-3 rounded-2xl shadow-2xs leading-relaxed ${
+                            isAdmin
+                              ? "bg-white border border-slate-200 text-[#101828] rounded-tl-xs"
+                              : "bg-[#155EEF] text-white rounded-tr-xs"
+                          }`}
+                        >
+                          {isAdmin && (
+                            <p className="font-bold text-[#155EEF] text-[10px] mb-0.5">
+                              {m.senderName || "Mustafa (Admin)"}
+                            </p>
+                          )}
+                          <p className="whitespace-pre-wrap">{m.message}</p>
+                        </div>
+                        <div
+                          className={`flex items-center gap-1.5 px-1 text-[10px] text-slate-400 ${
+                            isAdmin ? "" : "justify-end"
+                          }`}
+                        >
+                          <span>
+                            {new Date(m.createdAt).toLocaleTimeString([], {
+                              hour: "2-digit",
+                              minute: "2-digit",
+                            })}
+                          </span>
+                          {!isAdmin && (
+                            <span>{m.isRead ? "✓✓ Read" : "✓ Sent"}</span>
+                          )}
+                        </div>
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+
+              {/* Message Composer */}
+              <form
+                onSubmit={handleSendChat}
+                className="p-3 bg-white border-t border-slate-200 flex items-center gap-2 shrink-0"
+              >
+                <input
+                  type="text"
+                  placeholder="Type a message to admin..."
+                  value={chatInput}
+                  onChange={(e) => setChatInput(e.target.value)}
+                  className="flex-1 px-4 py-2.5 rounded-xl border border-slate-300 text-xs focus:outline-none focus:ring-2 focus:ring-[#155EEF] text-[#101828]"
+                />
+                <button
+                  type="submit"
+                  disabled={sendingChat || !chatInput.trim()}
+                  className="px-4 py-2.5 rounded-xl bg-[#155EEF] hover:bg-[#0040C1] text-white font-bold text-xs shadow-xs disabled:opacity-50 flex items-center gap-1.5 shrink-0"
+                >
+                  {sendingChat ? <Loader2 className="w-4 h-4 animate-spin" /> : <Send className="w-4 h-4" />}
+                  <span>Send</span>
+                </button>
+              </form>
+            </div>
+
+            {/* Right 1 Col: In-App Notifications Feed */}
+            <div className="bg-white rounded-3xl border border-slate-200/90 shadow-xs p-5 space-y-4 h-[520px] overflow-y-auto">
+              <div className="flex items-center justify-between border-b border-slate-100 pb-3">
+                <div className="flex items-center gap-2">
+                  <Bell className="w-4 h-4 text-[#155EEF]" />
+                  <h4 className="font-black text-sm text-[#101828]">Account Notifications</h4>
+                </div>
+                <span className="text-[10px] font-bold text-[#155EEF] bg-blue-50 px-2 py-0.5 rounded-full">
+                  {notifications.length} Total
+                </span>
+              </div>
+
+              {notifications.length === 0 ? (
+                <div className="py-12 text-center text-slate-400 space-y-2">
+                  <CheckCircle2 className="w-8 h-8 text-emerald-400 mx-auto" />
+                  <p className="text-xs font-semibold">You're all caught up!</p>
+                  <p className="text-[11px]">No pending account alerts.</p>
+                </div>
+              ) : (
+                <div className="space-y-2.5">
+                  {notifications.map((n) => (
+                    <div
+                      key={n.id}
+                      className={`p-3 rounded-2xl border text-xs space-y-1 transition-all ${
+                        !n.isRead
+                          ? "bg-blue-50/60 border-blue-200 text-blue-950"
+                          : "bg-slate-50 border-slate-200 text-slate-700"
+                      }`}
+                    >
+                      <div className="flex items-center justify-between">
+                        <span className="font-bold text-[11px] text-[#101828]">{n.title}</span>
+                        <span className="text-[10px] text-slate-400">{formatDate(n.createdAt)}</span>
+                      </div>
+                      <p className="text-[11px] leading-relaxed">{n.message}</p>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
+          </div>
+        )}
+
+        {/* TAB 4: SAVED ADDRESSES */}
         {activeTab === "ADDRESSES" && (
           <div className="bg-white rounded-3xl border border-slate-200/90 p-6 sm:p-8 space-y-6">
             <div>

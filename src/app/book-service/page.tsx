@@ -63,17 +63,7 @@ export default function BookServicePage() {
   const [customerPhone, setCustomerPhone] = useState("");
   const [customerEmail, setCustomerEmail] = useState("");
 
-  // Customer Phone OTP Verification Engine
-  const [isPhoneVerified, setIsPhoneVerified] = useState(false);
-  const [otpSent, setOtpSent] = useState(false);
-  const [otpCode, setOtpCode] = useState("");
-  const [isSendingOtp, setIsSendingOtp] = useState(false);
-  const [isVerifyingOtp, setIsVerifyingOtp] = useState(false);
-  const [otpError, setOtpError] = useState<string | null>(null);
-  const [otpSuccessMsg, setOtpSuccessMsg] = useState<string | null>(null);
-  const [demoOtpNotice, setDemoOtpNotice] = useState<string | null>(null);
-  const [otpCountdown, setOtpCountdown] = useState(0);
-  const [verificationToken, setVerificationToken] = useState("");
+  // Customer Phone & Address
   const [doorNo, setDoorNo] = useState("");
   const [street, setStreet] = useState("");
   const [area, setArea] = useState("");
@@ -130,8 +120,6 @@ export default function BookServicePage() {
           setCustomerName(data.customer.name || "");
           setCustomerPhone(data.customer.phone || "");
           setCustomerEmail(data.customer.email || "");
-          setIsPhoneVerified(true);
-          setOtpSuccessMsg("Customer account authenticated. Mobile verified ✓");
 
           if (data.customer.addresses && data.customer.addresses.length > 0) {
             const defAddr =
@@ -177,87 +165,6 @@ export default function BookServicePage() {
       },
       { timeout: 10000, enableHighAccuracy: true }
     );
-  };
-
-  // OTP Countdown timer
-  useEffect(() => {
-    let timer: any;
-    if (otpCountdown > 0) {
-      timer = setTimeout(() => setOtpCountdown(otpCountdown - 1), 1000);
-    }
-    return () => clearTimeout(timer);
-  }, [otpCountdown]);
-
-  // Request 6-digit OTP from server
-  const handleSendOtp = async () => {
-    const cleanDigits = customerPhone.replace(/\D/g, "");
-    if (cleanDigits.length !== 10) {
-      setOtpError("Please enter a valid 10-digit Indian mobile number.");
-      return;
-    }
-
-    setIsSendingOtp(true);
-    setOtpError(null);
-    setOtpSuccessMsg(null);
-    try {
-      const res = await fetch("/api/auth/otp/send", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ phone: cleanDigits }),
-      });
-      const data = await res.json();
-      if (!res.ok || !data.success) {
-        throw new Error(data.error || "Failed to send OTP.");
-      }
-      setOtpSent(true);
-      setOtpCountdown(30);
-      setDemoOtpNotice(data.demoOtp ? `Verification Security Code: ${data.demoOtp}` : null);
-      setOtpSuccessMsg(`OTP sent to +91 ${cleanDigits}`);
-      setError(null);
-    } catch (err: any) {
-      setOtpError(err.message || "Failed to send OTP.");
-    } finally {
-      setIsSendingOtp(false);
-    }
-  };
-
-  // Verify entered 6-digit OTP
-  const handleVerifyOtp = async () => {
-    const cleanDigits = customerPhone.replace(/\D/g, "");
-    const cleanOtp = otpCode.replace(/\D/g, "").slice(0, 6);
-
-    if (cleanOtp.length !== 6) {
-      setOtpError("Please enter the complete 6-digit verification code.");
-      return;
-    }
-
-    setIsVerifyingOtp(true);
-    setOtpError(null);
-    try {
-      const res = await fetch("/api/auth/otp/verify", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          phone: cleanDigits,
-          otp: cleanOtp,
-        }),
-      });
-      const data = await res.json();
-      if (!res.ok || !data.success) {
-        throw new Error(data.error || "Incorrect OTP code. Please try again.");
-      }
-
-      setIsPhoneVerified(true);
-      setVerificationToken(data.verificationToken || "");
-      setOtpSuccessMsg("Mobile Number Verified Successfully! ✓");
-      setDemoOtpNotice(null);
-      setOtpError(null);
-      setError(null);
-    } catch (err: any) {
-      setOtpError(err.message || "Failed to verify OTP.");
-    } finally {
-      setIsVerifyingOtp(false);
-    }
   };
 
   // Run distance calculation
@@ -318,11 +225,6 @@ export default function BookServicePage() {
       return;
     }
 
-    if (!isPhoneVerified) {
-      setError("Mobile verification required: Please click 'Send OTP' and verify your 10-digit phone number to prevent fake bookings.");
-      return;
-    }
-
     setError(null);
     const result = await checkDistance({
       lat: latitude,
@@ -369,8 +271,6 @@ export default function BookServicePage() {
           landmark,
           latitude,
           longitude,
-          phoneVerified: isPhoneVerified,
-          verificationToken,
         }),
       });
 
@@ -847,156 +747,30 @@ export default function BookServicePage() {
             <div>
               <div className="flex items-center justify-between mb-1.5">
                 <label className="block text-xs font-bold text-[#344054]">
-                  Mobile Number (OTP Verification) *
+                  Mobile Number *
                 </label>
-                {isPhoneVerified ? (
-                  <span className="inline-flex items-center gap-1 text-[11px] font-bold text-emerald-700 bg-emerald-50 border border-emerald-200 px-2 py-0.5 rounded-full">
-                    <ShieldCheck className="w-3.5 h-3.5" />
-                    Verified ✓
-                  </span>
-                ) : (
-                  <span className="text-[10px] text-amber-700 font-semibold bg-amber-50 px-2 py-0.5 rounded-full border border-amber-200">
-                    Verification Required
-                  </span>
-                )}
+                <span className="text-[11px] text-slate-500 font-medium">
+                  Direct Contact & Updates
+                </span>
               </div>
 
               <div className="relative">
-                <div className="flex items-center gap-2">
-                  <div className="relative flex-1">
-                    <span className="absolute left-3 top-2.5 text-xs font-bold text-slate-400">
-                      +91
-                    </span>
-                    <input
-                      type="tel"
-                      maxLength={10}
-                      required
-                      placeholder="9826012345"
-                      value={customerPhone}
-                      disabled={isPhoneVerified}
-                      onChange={(e) => {
-                        setCustomerPhone(e.target.value.replace(/\D/g, "").slice(0, 10));
-                        if (isPhoneVerified) {
-                          setIsPhoneVerified(false);
-                          setOtpSent(false);
-                          setOtpCode("");
-                          setVerificationToken("");
-                          setDemoOtpNotice(null);
-                        }
-                      }}
-                      className={`w-full pl-11 pr-4 py-2.5 rounded-xl border text-sm font-mono font-medium focus:outline-none focus:ring-2 focus:ring-[#155EEF] text-[#101828] ${
-                        isPhoneVerified
-                          ? "bg-emerald-50/50 border-emerald-300 text-emerald-950"
-                          : "border-slate-300 bg-white"
-                      }`}
-                    />
-                  </div>
-
-                  {!isPhoneVerified ? (
-                    <button
-                      type="button"
-                      disabled={isSendingOtp || customerPhone.replace(/\D/g, "").length < 10 || otpCountdown > 0}
-                      onClick={handleSendOtp}
-                      className="px-3.5 py-2.5 rounded-xl bg-[#155EEF] hover:bg-[#0040C1] text-white font-bold text-xs shadow-xs disabled:opacity-50 shrink-0 transition-all flex items-center gap-1.5"
-                    >
-                      {isSendingOtp ? (
-                        <>
-                          <Loader2 className="w-3.5 h-3.5 animate-spin" />
-                          <span>Sending...</span>
-                        </>
-                      ) : otpCountdown > 0 ? (
-                        <span>Resend ({otpCountdown}s)</span>
-                      ) : otpSent ? (
-                        <span>Resend OTP</span>
-                      ) : (
-                        <span>Send OTP</span>
-                      )}
-                    </button>
-                  ) : (
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setIsPhoneVerified(false);
-                        setOtpSent(false);
-                        setOtpCode("");
-                        setVerificationToken("");
-                        setDemoOtpNotice(null);
-                      }}
-                      className="px-3 py-2 rounded-xl border border-slate-200 text-xs font-bold text-slate-600 hover:bg-slate-50 shrink-0"
-                    >
-                      Change
-                    </button>
-                  )}
-                </div>
+                <span className="absolute left-3.5 top-2.5 text-xs font-bold text-slate-400">
+                  +91
+                </span>
+                <input
+                  type="tel"
+                  maxLength={10}
+                  required
+                  placeholder="9826012345"
+                  value={customerPhone}
+                  onChange={(e) => setCustomerPhone(e.target.value.replace(/\D/g, "").slice(0, 10))}
+                  className="w-full pl-12 pr-4 py-2.5 rounded-xl border border-slate-300 bg-white text-sm font-mono font-medium focus:outline-none focus:ring-2 focus:ring-[#155EEF] text-[#101828]"
+                />
               </div>
-
-              {/* OTP Verification Input Box */}
-              {!isPhoneVerified && otpSent && (
-                <div className="mt-2.5 p-3.5 bg-slate-50 border border-blue-200 rounded-2xl space-y-2.5 animate-in fade-in duration-200">
-                  <div className="flex items-center justify-between text-xs">
-                    <span className="font-bold text-[#101828]">
-                      Enter 6-Digit OTP:
-                    </span>
-                    <span className="text-[11px] text-[#667085]">
-                      Sent to +91 {customerPhone}
-                    </span>
-                  </div>
-
-                  {demoOtpNotice && (
-                    <div className="p-2 bg-emerald-50 border border-emerald-200 rounded-xl text-emerald-800 text-xs flex items-center justify-between">
-                      <span className="font-semibold">{demoOtpNotice}</span>
-                      <button
-                        type="button"
-                        onClick={() => {
-                          const code = demoOtpNotice.replace(/\D/g, "");
-                          if (code) setOtpCode(code);
-                        }}
-                        className="text-[11px] font-bold text-emerald-700 underline"
-                      >
-                        Auto-Fill
-                      </button>
-                    </div>
-                  )}
-
-                  <div className="flex items-center gap-2">
-                    <input
-                      type="text"
-                      maxLength={6}
-                      placeholder="• • • • • •"
-                      value={otpCode}
-                      onChange={(e) => setOtpCode(e.target.value.replace(/\D/g, "").slice(0, 6))}
-                      className="flex-1 px-4 py-2 rounded-xl border border-slate-300 text-center font-mono font-black text-base tracking-widest focus:outline-none focus:ring-2 focus:ring-[#155EEF] bg-white text-[#101828]"
-                    />
-                    <button
-                      type="button"
-                      disabled={isVerifyingOtp || otpCode.length !== 6}
-                      onClick={handleVerifyOtp}
-                      className="px-4 py-2 rounded-xl bg-[#12B76A] hover:bg-[#027A48] text-white font-bold text-xs shadow-xs disabled:opacity-50 shrink-0 flex items-center gap-1.5"
-                    >
-                      {isVerifyingOtp ? (
-                        <Loader2 className="w-3.5 h-3.5 animate-spin" />
-                      ) : (
-                        <ShieldCheck className="w-3.5 h-3.5" />
-                      )}
-                      <span>Verify Code</span>
-                    </button>
-                  </div>
-
-                  {otpError && (
-                    <p className="text-[11px] text-red-600 font-semibold">{otpError}</p>
-                  )}
-                  {otpSuccessMsg && (
-                    <p className="text-[11px] text-emerald-700 font-semibold">{otpSuccessMsg}</p>
-                  )}
-                </div>
-              )}
-
-              {isPhoneVerified && (
-                <div className="mt-1.5 flex items-center gap-1.5 text-xs text-emerald-700 font-semibold">
-                  <CheckCircle2 className="w-4 h-4 text-[#12B76A]" />
-                  <span>Verified authentic customer. Ready to proceed.</span>
-                </div>
-              )}
+              <p className="text-[11px] text-[#667085] mt-1">
+                Enter your 10-digit mobile number. Our technician will call you before arrival.
+              </p>
             </div>
 
             <div className="sm:col-span-2">
