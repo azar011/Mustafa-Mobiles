@@ -20,6 +20,7 @@ import {
   ChevronRight,
   ExternalLink,
   Layers,
+  RotateCcw,
 } from "lucide-react";
 
 export default function AdminDashboardPage() {
@@ -397,6 +398,25 @@ export default function AdminDashboardPage() {
             ))}
           </div>
         </div>
+      </div>
+
+      {/* Quick Settings & Reset Shortcut */}
+      <div className="p-4 rounded-2xl bg-slate-50 border border-slate-200/90 flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs">
+        <div className="flex items-center gap-2.5 text-slate-700">
+          <div className="w-8 h-8 rounded-xl bg-slate-200/80 flex items-center justify-center shrink-0">
+            <RotateCcw className="w-4 h-4 text-slate-600" />
+          </div>
+          <p>
+            <strong className="text-slate-900">Need to start fresh?</strong> You can clear operational orders, bookings, and deliveries while keeping all customer accounts and logins intact.
+          </p>
+        </div>
+        <Link
+          href="/admin/settings"
+          className="px-3.5 py-2 rounded-xl bg-white hover:bg-slate-100 border border-slate-300 text-slate-800 font-bold text-xs shrink-0 inline-flex items-center gap-1.5 transition-colors shadow-xs"
+        >
+          <span>Go to Reset Console</span>
+          <ChevronRight className="w-3.5 h-3.5" />
+        </Link>
       </div>
     </div>
   );

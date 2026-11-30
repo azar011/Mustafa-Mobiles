@@ -28,7 +28,9 @@ import {
   Copy,
   Smartphone,
   MessageSquare,
+  RotateCcw,
 } from "lucide-react";
+import ResetOperationalDataModal from "@/components/admin/ResetOperationalDataModal";
 
 // Exactly requested 4-Stage Owner Process Workflow
 const OWNER_WORKFLOW_STAGES = [
@@ -129,6 +131,7 @@ export default function AdminBookingsPage() {
   const [paybackNotes, setPaybackNotes] = useState("");
   const [submittingPayback, setSubmittingPayback] = useState(false);
   const [copiedUpi, setCopiedUpi] = useState(false);
+  const [isResetModalOpen, setIsResetModalOpen] = useState(false);
 
   const resolveCustomerUpi = (b: any) => {
     if (!b) return "";
@@ -333,6 +336,18 @@ export default function AdminBookingsPage() {
           <p className="text-xs text-[#667085]">
             Manage your complete 4-step workflow: Service Orders → Doorstep Pickup → Service & Repair Workbench → Return Delivery.
           </p>
+        </div>
+
+        <div className="flex items-center gap-2.5 shrink-0">
+          <button
+            type="button"
+            onClick={() => setIsResetModalOpen(true)}
+            className="inline-flex items-center gap-2 px-3.5 py-2.5 rounded-xl bg-red-50 hover:bg-red-100 text-red-700 border border-red-200 font-bold text-xs transition-colors shadow-xs cursor-pointer"
+            title="Clear all operational service bookings, orders, and deliveries to start fresh"
+          >
+            <RotateCcw className="w-3.5 h-3.5 text-red-600" />
+            <span>Reset Orders / Start Fresh</span>
+          </button>
         </div>
       </div>
 
@@ -1839,6 +1854,13 @@ export default function AdminBookingsPage() {
           </div>
         </div>
       )}
+
+      {/* Reset Operational Data Modal */}
+      <ResetOperationalDataModal
+        isOpen={isResetModalOpen}
+        onClose={() => setIsResetModalOpen(false)}
+        onSuccess={() => fetchBookings()}
+      />
     </div>
   );
 }

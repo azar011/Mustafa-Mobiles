@@ -15,9 +15,15 @@ import {
   Building2,
   QrCode,
   Navigation,
+  RotateCcw,
+  Trash2,
+  AlertTriangle,
+  ShieldCheck,
 } from "lucide-react";
+import ResetOperationalDataModal from "@/components/admin/ResetOperationalDataModal";
 
 export default function AdminSettingsPage() {
+  const [isResetModalOpen, setIsResetModalOpen] = useState(false);
   const [settings, setSettings] = useState<any>(null);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
@@ -495,6 +501,45 @@ export default function AdminSettingsPage() {
           <span>{saving ? "Saving Changes..." : "Save Business Settings"}</span>
         </button>
       </form>
+
+      {/* 6. Danger Zone: Operational Data Reset */}
+      <div className="bg-red-50/60 p-6 sm:p-7 rounded-3xl border-2 border-red-200/80 shadow-xs space-y-4 mt-8">
+        <div className="flex items-center gap-2 pb-2 border-b border-red-200 text-red-900 font-black text-sm">
+          <AlertTriangle className="w-4 h-4 text-red-600" />
+          <span>Danger Zone • Reset Operational Lifecycle Data</span>
+        </div>
+
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+          <div className="space-y-2 max-w-2xl">
+            <h3 className="font-black text-slate-900 text-base">
+              Clear All Orders & Service Bookings to Start from Beginning
+            </h3>
+            <p className="text-xs text-slate-600 leading-relaxed">
+              Permanently wipe all operational service requests, repair quotes, doorstep pickups, return deliveries,
+              chat history, and payment records to reset your store workflow fresh.
+            </p>
+            <div className="flex items-center gap-2 text-xs font-bold text-emerald-800 bg-emerald-100/70 px-3 py-1.5 rounded-xl border border-emerald-300 w-fit">
+              <ShieldCheck className="w-4 h-4 text-emerald-600 shrink-0" />
+              <span>Customer accounts, login profiles & saved addresses are strictly preserved!</span>
+            </div>
+          </div>
+
+          <button
+            type="button"
+            onClick={() => setIsResetModalOpen(true)}
+            className="px-6 py-3.5 bg-red-600 hover:bg-red-700 text-white font-bold text-xs rounded-xl shadow-md shadow-red-200 transition-all flex items-center gap-2 shrink-0 self-start sm:self-center cursor-pointer"
+          >
+            <RotateCcw className="w-4 h-4" />
+            <span>Clear Operational Data & Start Fresh</span>
+          </button>
+        </div>
+      </div>
+
+      {/* Reset Modal */}
+      <ResetOperationalDataModal
+        isOpen={isResetModalOpen}
+        onClose={() => setIsResetModalOpen(false)}
+      />
     </div>
   );
 }
