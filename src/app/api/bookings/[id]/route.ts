@@ -232,6 +232,13 @@ export async function PATCH(
                   include: { refunds: true },
                 }));
 
+              const resolvedCustomerUpi =
+                body.customerUpiId ||
+                existing.customerUpiId ||
+                payment?.customerUpiId ||
+                (payment?.metadata as any)?.customerUpiId ||
+                (existing.customer?.phone ? `${existing.customer.phone.replace(/\D/g, "")}@upi` : null);
+
               if (!payment) {
                 payment = await prisma.payment.create({
                   data: {
@@ -241,6 +248,7 @@ export async function PATCH(
                     currency: "INR",
                     status: refundImmediate ? "REFUNDED" : "SUCCESS",
                     method: "UPI",
+                    customerUpiId: resolvedCustomerUpi,
                     bookingId: existing.id,
                   },
                   include: { refunds: true },
@@ -260,6 +268,7 @@ export async function PATCH(
                     reason: historyComment || "Pickup fee refund on booking cancellation",
                     status: refundImmediate ? "PROCESSED" : "PENDING",
                     gatewayRefundId: refundRefId ? String(refundRefId).trim() : null,
+                    customerUpiId: resolvedCustomerUpi,
                     processedAt: refundImmediate ? new Date() : null,
                   },
                 });
@@ -275,7 +284,7 @@ export async function PATCH(
                       bookingId: existing.id,
                       status: "CANCELLED",
                       title: `Pickup Fee Refund Completed (₹${existing.pickupFee})`,
-                      comment: `Pickup fee of ₹${existing.pickupFee} refunded to customer account. Reference: ${
+                      comment: `Pickup fee of ₹${existing.pickupFee} refunded to customer UPI (${resolvedCustomerUpi || "account"}). Reference: ${
                         refundRefId ? String(refundRefId).trim() : "UPI Payback"
                       }.`,
                       changedBy: admin.name || "Mustafa (Owner)",
@@ -287,7 +296,7 @@ export async function PATCH(
                       bookingId: existing.id,
                       status: "CANCELLED",
                       title: `Pickup Fee Refund Initiated (₹${existing.pickupFee})`,
-                      comment: `Pickup fee of ₹${existing.pickupFee} will be returned to your original payment method / UPI within 2 to 3 working days.`,
+                      comment: `Pickup fee of ₹${existing.pickupFee} will be returned to your original payment method / UPI (${resolvedCustomerUpi || "account"}) within 2 to 3 working days.`,
                       changedBy: admin.name || "Mustafa (Owner)",
                     },
                   });

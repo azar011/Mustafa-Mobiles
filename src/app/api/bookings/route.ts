@@ -141,6 +141,7 @@ export async function POST(req: Request) {
 
     const shop = await getShopSettings();
     const pickupFee = shop.pickupFee || 1.0;
+    const defaultUpiId = body.customerUpiId?.trim() || `${cleanedPhone}@upi`;
 
     // 3. Database Transaction for safe multi-entity creation
     const booking = await prisma.$transaction(async (tx) => {
@@ -203,6 +204,7 @@ export async function POST(req: Request) {
           distanceKm: distanceCheck.distanceKm,
           pickupFee,
           pickupFeePaid: false,
+          customerUpiId: defaultUpiId,
         },
       });
 
@@ -243,10 +245,13 @@ export async function POST(req: Request) {
       receipt: booking.bookingNumber,
       paymentType: PaymentType.PICKUP_FEE,
       bookingId: booking.id,
+      customerUpiId: defaultUpiId,
       notes: {
         bookingNumber: booking.bookingNumber,
         customerName,
         phone: cleanedPhone,
+        customerPhone: cleanedPhone,
+        customerUpiId: defaultUpiId,
         brand,
         model,
       },
@@ -260,6 +265,7 @@ export async function POST(req: Request) {
         status: booking.status,
         distanceKm: booking.distanceKm,
         pickupFee,
+        customerUpiId: defaultUpiId,
       },
       paymentOrder,
     });

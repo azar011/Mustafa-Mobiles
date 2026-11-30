@@ -11,6 +11,7 @@ export interface CreateOrderParams {
   paymentType: PaymentType;
   bookingId?: string;
   orderId?: string;
+  customerUpiId?: string;
 }
 
 export interface PaymentVerificationResult {
@@ -72,6 +73,7 @@ export async function createPaymentOrder(params: CreateOrderParams) {
       gateway: PaymentGateway.RAZORPAY,
       gatewayOrderId,
       status: PaymentStatus.PENDING,
+      customerUpiId: params.customerUpiId || notes?.customerUpiId || null,
       bookingId: bookingId || null,
       orderId: orderId || null,
       metadata: notes ? (notes as any) : undefined,
@@ -102,8 +104,9 @@ export async function verifyPaymentSignature(params: {
   gatewayPaymentId: string;
   gatewaySignature: string;
   method?: string;
+  customerUpiId?: string;
 }): Promise<PaymentVerificationResult> {
-  const { gatewayOrderId, gatewayPaymentId, gatewaySignature, method } = params;
+  const { gatewayOrderId, gatewayPaymentId, gatewaySignature, method, customerUpiId } = params;
 
   const keySecret = process.env.RAZORPAY_KEY_SECRET || "rzp_secret_key_mock_2026";
 
@@ -137,6 +140,17 @@ export async function verifyPaymentSignature(params: {
     };
   }
 
+  const existingMeta =
+    existingPayment.metadata && typeof existingPayment.metadata === "object"
+      ? (existingPayment.metadata as any)
+      : {};
+
+  const finalCustomerUpi =
+    customerUpiId?.trim() ||
+    existingPayment.customerUpiId ||
+    existingMeta?.customerUpiId ||
+    existingMeta?.customerPhone ? `${existingMeta.customerPhone}@upi` : null;
+
   // Check if already processed (Idempotency)
   if (existingPayment.status === PaymentStatus.SUCCESS) {
     return {
@@ -154,6 +168,12 @@ export async function verifyPaymentSignature(params: {
       gatewayPaymentId,
       gatewaySignature,
       method: method || "UPI",
+      customerUpiId: finalCustomerUpi,
+      metadata: {
+        ...existingMeta,
+        customerUpiId: finalCustomerUpi,
+        payerUpiId: finalCustomerUpi,
+      },
     },
   });
 
@@ -164,6 +184,7 @@ export async function verifyPaymentSignature(params: {
       data: {
         pickupFeePaid: true,
         status: "PAYMENT_COMPLETED",
+        customerUpiId: finalCustomerUpi,
       },
     });
 
@@ -173,7 +194,7 @@ export async function verifyPaymentSignature(params: {
         bookingId: updatedPayment.bookingId,
         status: "PAYMENT_COMPLETED",
         title: "Pickup Fee Paid Successfully",
-        comment: `₹${updatedPayment.amount} received via ${updatedPayment.method || "UPI"}. Transaction ID: ${gatewayPaymentId}. Ready for pickup assignment.`,
+        comment: `₹${updatedPayment.amount} received via ${updatedPayment.method || "UPI"}${finalCustomerUpi ? ` from UPI ID ${finalCustomerUpi}` : ""}. Transaction ID: ${gatewayPaymentId}. Ready for pickup assignment.`,
         changedBy: "SYSTEM_PAYMENT_GATEWAY",
       },
     });

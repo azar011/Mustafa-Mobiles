@@ -27,6 +27,9 @@ interface PaymentModalProps {
     bookingNumber?: string;
     orderNumber?: string;
     title?: string;
+    customerPhone?: string;
+    customerName?: string;
+    customerUpiId?: string;
     businessUpiId?: string;
     bankName?: string;
     bankAccountName?: string;
@@ -42,9 +45,28 @@ export function PaymentModal({
   orderData,
   onSuccess,
 }: PaymentModalProps) {
+  const cleanPhone = (orderData.customerPhone || "").replace(/\D/g, "");
+  const getAppUpiHandle = (app: string) => {
+    if (!cleanPhone) return "";
+    switch (app) {
+      case "gpay":
+        return `${cleanPhone}@okhdfcbank`;
+      case "phonepe":
+        return `${cleanPhone}@ybl`;
+      case "paytm":
+        return `${cleanPhone}@paytm`;
+      case "bhim":
+      default:
+        return `${cleanPhone}@upi`;
+    }
+  };
+
   const [selectedMethod, setSelectedMethod] = useState<"UPI" | "CARD" | "NETBANKING">("UPI");
   const [upiApp, setUpiApp] = useState("gpay");
-  const [upiId, setUpiId] = useState("");
+  const [upiId, setUpiId] = useState(
+    orderData.customerUpiId || (cleanPhone ? `${cleanPhone}@okhdfcbank` : "")
+  );
+  const [userEditedUpi, setUserEditedUpi] = useState(Boolean(orderData.customerUpiId));
   const [cardNumber, setCardNumber] = useState("");
   const [cardExpiry, setCardExpiry] = useState("");
   const [cardCvv, setCardCvv] = useState("");
@@ -59,6 +81,13 @@ export function PaymentModal({
     bankAccountNumber?: string;
     bankIfsc?: string;
   } | null>(null);
+
+  const handleSelectUpiApp = (appId: string) => {
+    setUpiApp(appId);
+    if (!userEditedUpi && cleanPhone) {
+      setUpiId(getAppUpiHandle(appId));
+    }
+  };
 
   useEffect(() => {
     fetch("/api/settings")
@@ -112,6 +141,10 @@ export function PaymentModal({
       // Trigger payment verification with verified backend order
       const mockPaymentId = `pay_${Date.now().toString(36)}${Math.random().toString(36).substring(2, 6)}`;
       const mockSignature = `mock_sig_${Date.now().toString(36)}`;
+      const resolvedCustomerUpi =
+        upiId.trim() ||
+        orderData.customerUpiId ||
+        (cleanPhone ? `${cleanPhone}@upi` : undefined);
 
       const res = await fetch("/api/payments/verify", {
         method: "POST",
@@ -120,7 +153,9 @@ export function PaymentModal({
           gatewayOrderId: orderData.gatewayOrderId,
           gatewayPaymentId: mockPaymentId,
           gatewaySignature: mockSignature,
-          method: selectedMethod,
+          method: selectedMethod === "UPI" ? `UPI (${upiApp.toUpperCase()})` : selectedMethod,
+          customerUpiId: selectedMethod === "UPI" ? resolvedCustomerUpi : undefined,
+          upiId: selectedMethod === "UPI" ? resolvedCustomerUpi : undefined,
         }),
       });
 
@@ -270,7 +305,7 @@ export function PaymentModal({
                   <button
                     key={app.id}
                     type="button"
-                    onClick={() => setUpiApp(app.id)}
+                    onClick={() => handleSelectUpiApp(app.id)}
                     className={`p-3 rounded-xl border text-center transition-all flex flex-col items-center justify-center gap-1 ${
                       upiApp === app.id
                         ? "border-accent ring-2 ring-accent/20 bg-blue-50 font-semibold text-slate-900"
@@ -298,7 +333,44 @@ export function PaymentModal({
                 </a>
               )}
 
-              <div className="relative pt-2">
+              {/* Customer Paying UPI ID Input (Saved for Instant Payback / Refunds) */}
+              <div className="p-3 bg-blue-50/70 border border-blue-200 rounded-xl space-y-2">
+                <div className="flex items-center justify-between">
+                  <label className="block text-xs font-bold text-slate-900">
+                    Your UPI ID (For instant payback if order cancelled):
+                  </label>
+                  <span className="text-[10px] font-bold text-blue-700 bg-blue-100 px-2 py-0.5 rounded-full">
+                    Auto-Saved
+                  </span>
+                </div>
+                <input
+                  type="text"
+                  placeholder="e.g. 9876543210@upi or yourname@okaxis"
+                  value={upiId}
+                  onChange={(e) => {
+                    setUpiId(e.target.value);
+                    setUserEditedUpi(true);
+                  }}
+                  className="w-full px-3.5 py-2.5 rounded-xl border border-blue-200 bg-white font-mono text-xs font-bold text-slate-900 focus:outline-none focus:ring-2 focus:ring-accent"
+                />
+                <div className="flex items-center justify-between text-[11px] text-slate-500">
+                  <span>Merchant UPI: <strong className="font-mono text-slate-700">{activeUpiId}</strong></span>
+                  {cleanPhone && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setUpiId(`${cleanPhone}@upi`);
+                        setUserEditedUpi(true);
+                      }}
+                      className="text-accent font-bold hover:underline"
+                    >
+                      Use {cleanPhone}@upi
+                    </button>
+                  )}
+                </div>
+              </div>
+
+              <div className="relative pt-1">
                 <div className="flex items-center justify-between mb-1.5">
                   <span className="text-xs font-medium text-slate-500">Or Scan UPI QR Code</span>
                   <button
@@ -310,7 +382,7 @@ export function PaymentModal({
                     <span>{upiApp === "qr" ? "Switch to UPI Apps" : "Show Full QR Code"}</span>
                   </button>
                 </div>
-                {upiApp === "qr" ? (
+                {upiApp === "qr" && (
                   <div className="bg-slate-50 border border-slate-200 rounded-2xl p-4 text-center space-y-2 flex flex-col items-center">
                     <img
                       src={`https://api.qrserver.com/v1/create-qr-code/?size=180x180&data=${encodeURIComponent(upiUri)}`}
@@ -331,19 +403,6 @@ export function PaymentModal({
                         {copied ? "Copied!" : "Copy"}
                       </button>
                     </div>
-                  </div>
-                ) : (
-                  <div className="space-y-1.5">
-                    <input
-                      type="text"
-                      placeholder="e.g. mobile-number@upi or name@okaxis"
-                      value={upiId}
-                      onChange={(e) => setUpiId(e.target.value)}
-                      className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 focus:outline-none focus:ring-2 focus:ring-accent text-sm"
-                    />
-                    <p className="text-[11px] text-slate-500">
-                      Pay to business VPA: <span className="font-mono font-bold text-slate-700">{activeUpiId}</span>
-                    </p>
                   </div>
                 )}
               </div>

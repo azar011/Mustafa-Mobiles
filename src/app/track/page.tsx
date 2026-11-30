@@ -385,10 +385,16 @@ function TrackContent() {
                     (bookingData.payments || []).flatMap((p: any) => p.refunds || [])[0];
                   const isRefundCompleted =
                     refundRecord?.status === "PROCESSED" || pickupPayment?.status === "REFUNDED";
+                  const customerUpi =
+                    bookingData.customerUpiId ||
+                    pickupPayment?.customerUpiId ||
+                    refundRecord?.customerUpiId ||
+                    (pickupPayment?.metadata as any)?.customerUpiId ||
+                    (bookingData.customer?.phone ? `${bookingData.customer.phone.replace(/\D/g, "")}@upi` : null);
 
                   if (isRefundCompleted) {
                     return (
-                      <div className="p-4 sm:p-5 bg-emerald-50 border-2 border-emerald-300 rounded-2xl space-y-2">
+                      <div className="p-4 sm:p-5 bg-emerald-50 border-2 border-emerald-300 rounded-2xl space-y-2.5">
                         <div className="flex items-center justify-between">
                           <div className="flex items-center gap-2">
                             <CheckCircle2 className="w-5 h-5 text-emerald-600" />
@@ -401,7 +407,7 @@ function TrackContent() {
                           </span>
                         </div>
                         <p className="text-xs text-emerald-900 leading-relaxed">
-                          Your pickup fee of <strong>{formatINR(bookingData.pickupFee)}</strong> has been successfully returned and paid back to your account.
+                          Your pickup fee of <strong>{formatINR(bookingData.pickupFee)}</strong> has been successfully returned and paid back to your UPI account {customerUpi && <strong className="font-mono bg-white px-2 py-0.5 rounded border border-emerald-300 text-emerald-950">({customerUpi})</strong>}.
                         </p>
                         <div className="flex flex-wrap items-center gap-3 pt-1 text-[11px] text-emerald-800">
                           {refundRecord?.gatewayRefundId && (
@@ -431,7 +437,7 @@ function TrackContent() {
                         </span>
                       </div>
                       <p className="text-xs text-blue-900 leading-relaxed">
-                        Since this doorstep request was cancelled, your paid pickup fee of <strong>{formatINR(bookingData.pickupFee)}</strong> will be returned to your original payment method or UPI account within <strong>2 to 3 working days</strong>.
+                        Since this doorstep request was cancelled, your paid pickup fee of <strong>{formatINR(bookingData.pickupFee)}</strong> will be returned to your original payment UPI {customerUpi && <strong className="font-mono bg-white px-2 py-0.5 rounded border border-blue-200 text-[#155EEF]">({customerUpi})</strong>} within <strong>2 to 3 working days</strong>.
                       </p>
                       <div className="p-2.5 rounded-xl bg-white/80 border border-blue-100 flex items-center justify-between text-xs text-blue-950">
                         <span className="text-[#667085] font-medium">Refund Amount:</span>
@@ -957,6 +963,9 @@ function TrackContent() {
               paymentOrder.paymentType === "PICKUP_FEE"
                 ? "Doorstep Pickup Fee Payment"
                 : "Approved Repair Quotation Payment",
+            customerPhone: bookingData?.customer?.phone,
+            customerName: bookingData?.customer?.name,
+            customerUpiId: bookingData?.customerUpiId,
             businessUpiId: paymentOrder.businessUpiId,
             bankName: paymentOrder.bankName,
             bankAccountName: paymentOrder.bankAccountName,

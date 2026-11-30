@@ -807,11 +807,21 @@ export default function AccountPage() {
                             const isRefundCompleted =
                               refundRecord?.status === "PROCESSED" || pickupPayment?.status === "REFUNDED";
 
+                            const customerUpi =
+                              b.customerUpiId ||
+                              pickupPayment?.customerUpiId ||
+                              refundRecord?.customerUpiId ||
+                              (pickupPayment?.metadata as any)?.customerUpiId ||
+                              (customer?.phone ? `${customer.phone.replace(/\D/g, "")}@upi` : null);
+
                             if (isRefundCompleted) {
                               return (
                                 <span className="inline-flex items-center gap-1.5 text-xs font-bold text-emerald-700 bg-emerald-50 px-2.5 py-1 rounded-lg border border-emerald-200">
                                   <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600" />
-                                  <span>Pickup Fee ({formatINR(b.pickupFee)}) Refunded ✓</span>
+                                  <span>
+                                    Pickup Fee ({formatINR(b.pickupFee)}) Refunded ✓
+                                    {customerUpi && <span className="font-mono ml-1 text-emerald-900 font-semibold">({customerUpi})</span>}
+                                  </span>
                                 </span>
                               );
                             }
@@ -819,7 +829,10 @@ export default function AccountPage() {
                             return (
                               <span className="inline-flex items-center gap-1.5 text-xs font-bold text-[#155EEF] bg-[#eff4ff] px-2.5 py-1 rounded-lg border border-[#d1e0ff]">
                                 <Clock className="w-3.5 h-3.5 text-[#155EEF]" />
-                                <span>Pickup Fee ({formatINR(b.pickupFee)}) Returning in 2 - 3 Working Days</span>
+                                <span>
+                                  Pickup Fee ({formatINR(b.pickupFee)}) Returning in 2 - 3 Working Days
+                                  {customerUpi && <span className="font-mono ml-1 text-blue-900 font-semibold">({customerUpi})</span>}
+                                </span>
                               </span>
                             );
                           })()

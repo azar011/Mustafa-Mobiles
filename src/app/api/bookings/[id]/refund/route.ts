@@ -45,6 +45,13 @@ export async function POST(
       booking.payments.find((p) => p.paymentType === "PICKUP_FEE") ||
       booking.payments[0];
 
+    const resolvedCustomerUpi =
+      body.customerUpiId?.trim() ||
+      booking.customerUpiId ||
+      payment?.customerUpiId ||
+      (payment?.metadata as any)?.customerUpiId ||
+      (booking.customer?.phone ? `${booking.customer.phone.replace(/\D/g, "")}@upi` : null);
+
     if (!payment) {
       payment = await prisma.payment.create({
         data: {
@@ -54,6 +61,7 @@ export async function POST(
           currency: "INR",
           status: "SUCCESS",
           method: paybackMethod,
+          customerUpiId: resolvedCustomerUpi,
           bookingId: booking.id,
         },
         include: { refunds: true },
@@ -72,6 +80,7 @@ export async function POST(
           status: "PROCESSED",
           amount: paybackAmount,
           gatewayRefundId: paybackRef,
+          customerUpiId: resolvedCustomerUpi,
           processedAt: new Date(),
           reason: notes || `Pickup fee payback via ${paybackMethod}`,
         },
@@ -84,6 +93,7 @@ export async function POST(
           amount: paybackAmount,
           status: "PROCESSED",
           gatewayRefundId: paybackRef,
+          customerUpiId: resolvedCustomerUpi,
           processedAt: new Date(),
           reason: notes || `Pickup fee payback via ${paybackMethod}`,
         },
@@ -93,8 +103,19 @@ export async function POST(
     // Mark payment status as REFUNDED
     await prisma.payment.update({
       where: { id: payment.id },
-      data: { status: "REFUNDED" },
+      data: {
+        status: "REFUNDED",
+        customerUpiId: resolvedCustomerUpi || payment.customerUpiId,
+      },
     });
+
+    // Also update booking customerUpiId if not set
+    if (!booking.customerUpiId && resolvedCustomerUpi) {
+      await prisma.serviceBooking.update({
+        where: { id: booking.id },
+        data: { customerUpiId: resolvedCustomerUpi },
+      });
+    }
 
     // Record audit trail in ServiceStatusHistory
     await prisma.serviceStatusHistory.create({
@@ -102,7 +123,7 @@ export async function POST(
         bookingId: booking.id,
         status: booking.status,
         title: `Pickup Fee Payback Completed (₹${paybackAmount})`,
-        comment: `₹${paybackAmount} paid back to customer via ${paybackMethod}. Reference: ${paybackRef}${
+        comment: `₹${paybackAmount} paid back to customer UPI (${resolvedCustomerUpi || "account"}) via ${paybackMethod}. Reference: ${paybackRef}${
           notes ? ` • Note: ${notes}` : ""
         }.`,
         changedBy: admin.name || "Mustafa (Owner)",

@@ -708,6 +708,8 @@ function CheckoutContent() {
             gatewayOrderId: paymentOrder.gatewayOrderId,
             orderNumber: confirmedOrder?.orderNumber,
             title: "Product Purchase Payment",
+            customerPhone: customerPhone,
+            customerName: customerName,
             businessUpiId: paymentOrder.businessUpiId,
             bankName: paymentOrder.bankName,
             bankAccountName: paymentOrder.bankAccountName,

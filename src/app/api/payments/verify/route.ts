@@ -4,7 +4,7 @@ import { verifyPaymentSignature, createPaymentOrder } from "@/lib/payment";
 export async function POST(req: Request) {
   try {
     const body = await req.json();
-    const { gatewayOrderId, gatewayPaymentId, gatewaySignature, method } = body;
+    const { gatewayOrderId, gatewayPaymentId, gatewaySignature, method, customerUpiId, upiId } = body;
 
     if (!gatewayOrderId || !gatewayPaymentId || !gatewaySignature) {
       return NextResponse.json(
@@ -18,6 +18,7 @@ export async function POST(req: Request) {
       gatewayPaymentId,
       gatewaySignature,
       method: method || "UPI",
+      customerUpiId: (customerUpiId || upiId || "").trim() || undefined,
     });
 
     if (!result.verified) {

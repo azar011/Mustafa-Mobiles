@@ -25,6 +25,8 @@ import {
   Sparkles,
   IndianRupee,
   AlertCircle,
+  Copy,
+  Smartphone,
 } from "lucide-react";
 
 // Exactly requested 4-Stage Owner Process Workflow
@@ -120,10 +122,33 @@ export default function AdminBookingsPage() {
 
   // Payback Modal State
   const [paybackBooking, setPaybackBooking] = useState<any>(null);
+  const [paybackCustomerUpi, setPaybackCustomerUpi] = useState("");
   const [paybackMethod, setPaybackMethod] = useState("UPI / GPay / PhonePe");
   const [paybackRefId, setPaybackRefId] = useState("");
   const [paybackNotes, setPaybackNotes] = useState("");
   const [submittingPayback, setSubmittingPayback] = useState(false);
+  const [copiedUpi, setCopiedUpi] = useState(false);
+
+  const resolveCustomerUpi = (b: any) => {
+    if (!b) return "";
+    const pickupPmt = (b.payments || []).find(
+      (p: any) => p.paymentType === "PICKUP_FEE" || p.amount === b.pickupFee
+    );
+    return (
+      b.customerUpiId ||
+      pickupPmt?.customerUpiId ||
+      (pickupPmt?.metadata as any)?.customerUpiId ||
+      (b.customer?.phone ? `${b.customer.phone.replace(/\D/g, "")}@upi` : "")
+    );
+  };
+
+  const openPaybackModal = (b: any) => {
+    const upi = resolveCustomerUpi(b);
+    setPaybackBooking(b);
+    setPaybackCustomerUpi(upi);
+    setPaybackNotes(upi ? `Refunded to customer UPI ${upi}` : "");
+    setPaybackRefId("");
+  };
 
   const fetchBookings = () => {
     setLoading(true);
@@ -269,6 +294,7 @@ export default function AdminBookingsPage() {
           method: paybackMethod,
           refId: paybackRefId.trim() || undefined,
           notes: paybackNotes.trim() || undefined,
+          customerUpiId: paybackCustomerUpi.trim() || undefined,
         }),
       });
       const data = await res.json().catch(() => ({}));
@@ -739,7 +765,7 @@ export default function AdminBookingsPage() {
                       return (
                         <button
                           type="button"
-                          onClick={() => setPaybackBooking(b)}
+                          onClick={() => openPaybackModal(b)}
                           className="py-2.5 px-3 rounded-xl bg-amber-500 hover:bg-amber-600 active:bg-amber-700 text-white font-bold text-xs shadow-xs flex items-center justify-center gap-1.5"
                         >
                           <IndianRupee className="w-3.5 h-3.5" />
@@ -883,7 +909,7 @@ export default function AdminBookingsPage() {
                                 type="button"
                                 onClick={(e) => {
                                   e.stopPropagation();
-                                  setPaybackBooking(b);
+                                  openPaybackModal(b);
                                 }}
                                 className="px-2.5 py-1.5 rounded-lg bg-amber-500 hover:bg-amber-600 text-white font-bold text-xs shadow-xs flex items-center gap-1"
                                 title="Click to payback pickup fee"
@@ -1321,7 +1347,7 @@ export default function AdminBookingsPage() {
                               <div className="pt-1 flex items-center gap-2">
                                 <button
                                   type="button"
-                                  onClick={() => setPaybackBooking(selectedBooking)}
+                                  onClick={() => openPaybackModal(selectedBooking)}
                                   className="flex-1 py-2 px-3 rounded-xl bg-amber-600 hover:bg-amber-700 text-white font-bold text-xs shadow-xs flex items-center justify-center gap-1.5 transition-colors cursor-pointer"
                                 >
                                   <IndianRupee className="w-3.5 h-3.5" />
@@ -1487,6 +1513,39 @@ export default function AdminBookingsPage() {
                       Online Payment Received
                     </span>
                   </div>
+
+                  {/* Customer UPI fetched */}
+                  {(() => {
+                    const upi = resolveCustomerUpi(rejectionBooking);
+                    return (
+                      <div className="flex items-center justify-between p-2.5 bg-white rounded-xl border border-blue-200">
+                        <div>
+                          <span className="text-[10px] uppercase font-bold text-slate-500 block">
+                            Customer Paid Via UPI ID:
+                          </span>
+                          <span className="font-mono font-bold text-slate-900 text-xs">
+                            {upi || "Recorded upon payment"}
+                          </span>
+                        </div>
+                        {upi && (
+                          <button
+                            type="button"
+                            onClick={() => {
+                              if (typeof navigator !== "undefined" && navigator.clipboard) {
+                                navigator.clipboard.writeText(upi);
+                                setCopiedUpi(true);
+                                setTimeout(() => setCopiedUpi(false), 2000);
+                              }
+                            }}
+                            className="px-2.5 py-1 bg-blue-50 hover:bg-blue-100 text-[#155EEF] rounded-lg font-bold text-[11px] flex items-center gap-1 transition-colors"
+                          >
+                            <Copy className="w-3 h-3" />
+                            <span>{copiedUpi ? "Copied!" : "Copy UPI"}</span>
+                          </button>
+                        )}
+                      </div>
+                    );
+                  })()}
                   <div className="space-y-1.5 text-xs">
                     <label
                       className={`flex items-start gap-2 p-2.5 rounded-xl border cursor-pointer transition-all ${
@@ -1614,6 +1673,72 @@ export default function AdminBookingsPage() {
                   Customer: <strong>{paybackBooking.customer?.name}</strong> • Phone:{" "}
                   <strong>{paybackBooking.customer?.phone}</strong>
                 </p>
+              </div>
+
+              {/* Fetched Customer UPI Section */}
+              <div className="p-3.5 bg-blue-50 border-2 border-blue-200 rounded-2xl space-y-2.5">
+                <div className="flex items-center justify-between">
+                  <span className="text-[11px] font-bold text-blue-950 uppercase tracking-wider flex items-center gap-1.5">
+                    <Smartphone className="w-4 h-4 text-[#155EEF]" />
+                    Customer Paid Pickup Fee From UPI ID:
+                  </span>
+                  <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-[#155EEF] text-white">
+                    Fetched Payment Source
+                  </span>
+                </div>
+
+                <div className="flex items-center justify-between bg-white px-3.5 py-2 rounded-xl border border-blue-200 shadow-2xs">
+                  <span className="font-mono font-black text-xs text-[#101828] select-all">
+                    {paybackCustomerUpi || resolveCustomerUpi(paybackBooking)}
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      const upi = paybackCustomerUpi || resolveCustomerUpi(paybackBooking);
+                      if (typeof navigator !== "undefined" && navigator.clipboard) {
+                        navigator.clipboard.writeText(upi);
+                        setCopiedUpi(true);
+                        setTimeout(() => setCopiedUpi(false), 2000);
+                      }
+                    }}
+                    className="px-2.5 py-1 bg-blue-50 hover:bg-blue-100 text-[#155EEF] rounded-lg font-bold text-xs flex items-center gap-1 transition-colors"
+                  >
+                    <Copy className="w-3.5 h-3.5" />
+                    <span>{copiedUpi ? "Copied!" : "Copy UPI"}</span>
+                  </button>
+                </div>
+
+                {/* 1-Click Launch UPI App (GPay/PhonePe) to Pay Back */}
+                {(paybackCustomerUpi || resolveCustomerUpi(paybackBooking)) && (
+                  <a
+                    href={`upi://pay?pa=${encodeURIComponent(
+                      paybackCustomerUpi || resolveCustomerUpi(paybackBooking)
+                    )}&pn=${encodeURIComponent(
+                      paybackBooking.customer?.name || "Customer"
+                    )}&am=${encodeURIComponent(
+                      paybackBooking.pickupFee.toString()
+                    )}&cu=INR&tn=${encodeURIComponent(
+                      `Pickup Fee Refund for Booking ${paybackBooking.bookingNumber}`
+                    )}`}
+                    className="w-full py-2.5 px-3 rounded-xl bg-[#155EEF] hover:bg-[#0040C1] text-white font-bold text-xs flex items-center justify-center gap-1.5 shadow-xs transition-colors"
+                  >
+                    <ExternalLink className="w-3.5 h-3.5" />
+                    <span>Open UPI App (GPay / PhonePe) to Pay {formatINR(paybackBooking.pickupFee)}</span>
+                  </a>
+                )}
+              </div>
+
+              <div>
+                <label className="block text-xs font-bold text-slate-900 mb-1">
+                  Customer UPI ID (Pre-fetched):
+                </label>
+                <input
+                  type="text"
+                  value={paybackCustomerUpi}
+                  onChange={(e) => setPaybackCustomerUpi(e.target.value)}
+                  placeholder="e.g. 9876543210@upi"
+                  className="w-full px-3.5 py-2 rounded-xl border border-slate-300 text-xs font-mono font-bold text-slate-900 focus:outline-none focus:ring-2 focus:ring-[#155EEF]"
+                />
               </div>
 
               <div>

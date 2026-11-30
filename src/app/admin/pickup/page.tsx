@@ -18,6 +18,8 @@ import {
   X,
   AlertTriangle,
   IndianRupee,
+  Copy,
+  Smartphone,
 } from "lucide-react";
 
 const REJECTION_REASONS = [
@@ -43,6 +45,20 @@ export default function AdminPickupDeliveryPage() {
   const [refundChoice, setRefundChoice] = useState<"SCHEDULE" | "INSTANT">("SCHEDULE");
   const [instantRefundRef, setInstantRefundRef] = useState("");
   const [submittingRejection, setSubmittingRejection] = useState(false);
+  const [copiedUpi, setCopiedUpi] = useState(false);
+
+  const resolveCustomerUpi = (b: any) => {
+    if (!b) return "";
+    const pickupPmt = (b.payments || []).find(
+      (p: any) => p.paymentType === "PICKUP_FEE" || p.amount === b.pickupFee
+    );
+    return (
+      b.customerUpiId ||
+      pickupPmt?.customerUpiId ||
+      (pickupPmt?.metadata as any)?.customerUpiId ||
+      (b.customer?.phone ? `${b.customer.phone.replace(/\D/g, "")}@upi` : "")
+    );
+  };
 
   const loadData = async () => {
     setLoading(true);
@@ -563,6 +579,39 @@ export default function AdminPickupDeliveryPage() {
                       Online Payment Received
                     </span>
                   </div>
+
+                  {/* Customer UPI fetched */}
+                  {(() => {
+                    const upi = resolveCustomerUpi(rejectionBooking);
+                    return (
+                      <div className="flex items-center justify-between p-2.5 bg-white rounded-xl border border-blue-200">
+                        <div>
+                          <span className="text-[10px] uppercase font-bold text-slate-500 block">
+                            Customer Paid Via UPI ID:
+                          </span>
+                          <span className="font-mono font-bold text-slate-900 text-xs">
+                            {upi || "Recorded upon payment"}
+                          </span>
+                        </div>
+                        {upi && (
+                          <button
+                            type="button"
+                            onClick={() => {
+                              if (typeof navigator !== "undefined" && navigator.clipboard) {
+                                navigator.clipboard.writeText(upi);
+                                setCopiedUpi(true);
+                                setTimeout(() => setCopiedUpi(false), 2000);
+                              }
+                            }}
+                            className="px-2.5 py-1 bg-blue-50 hover:bg-blue-100 text-[#155EEF] rounded-lg font-bold text-[11px] flex items-center gap-1 transition-colors"
+                          >
+                            <Copy className="w-3 h-3" />
+                            <span>{copiedUpi ? "Copied!" : "Copy UPI"}</span>
+                          </button>
+                        )}
+                      </div>
+                    );
+                  })()}
                   <div className="space-y-1.5 text-xs">
                     <label
                       className={`flex items-start gap-2 p-2.5 rounded-xl border cursor-pointer transition-all ${

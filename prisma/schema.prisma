@@ -321,6 +321,7 @@ model ServiceBooking {
   distanceKm         Float
   pickupFee          Float         @default(50.0)
   pickupFeePaid      Boolean       @default(false)
+  customerUpiId      String?
   technicianId       String?
   inspectionNotes    String?
   createdAt          DateTime      @default(now())
@@ -520,6 +521,7 @@ model Payment {
   gatewaySignature String?
   status           PaymentStatus  @default(PENDING)
   method           String?        @default("UPI") // UPI, CARD, NETBANKING, WALLET
+  customerUpiId    String?
   bookingId        String?
   orderId          String?
   metadata         Json?
@@ -547,6 +549,7 @@ model Refund {
   amount          Float
   reason          String
   gatewayRefundId String?
+  customerUpiId   String?
   status          String   @default("PENDING") // PENDING, PROCESSED, FAILED
   processedAt     DateTime?
   createdAt       DateTime @default(now())
