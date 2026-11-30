@@ -375,6 +375,77 @@ function TrackContent() {
                   </p>
                 </div>
 
+                {/* Pickup Fee Refund Status Card */}
+                {bookingData.pickupFeePaid && (() => {
+                  const pickupPayment = (bookingData.payments || []).find(
+                    (p: any) => p.paymentType === "PICKUP_FEE" || p.amount === bookingData.pickupFee
+                  );
+                  const refundRecord =
+                    pickupPayment?.refunds?.[0] ||
+                    (bookingData.payments || []).flatMap((p: any) => p.refunds || [])[0];
+                  const isRefundCompleted =
+                    refundRecord?.status === "PROCESSED" || pickupPayment?.status === "REFUNDED";
+
+                  if (isRefundCompleted) {
+                    return (
+                      <div className="p-4 sm:p-5 bg-emerald-50 border-2 border-emerald-300 rounded-2xl space-y-2">
+                        <div className="flex items-center justify-between">
+                          <div className="flex items-center gap-2">
+                            <CheckCircle2 className="w-5 h-5 text-emerald-600" />
+                            <span className="font-bold text-emerald-950 text-sm">
+                              Pickup Fee Refund Completed
+                            </span>
+                          </div>
+                          <span className="px-2.5 py-0.5 rounded-full text-[10px] font-black uppercase tracking-wider bg-emerald-600 text-white shadow-xs">
+                            Refunded ✓
+                          </span>
+                        </div>
+                        <p className="text-xs text-emerald-900 leading-relaxed">
+                          Your pickup fee of <strong>{formatINR(bookingData.pickupFee)}</strong> has been successfully returned and paid back to your account.
+                        </p>
+                        <div className="flex flex-wrap items-center gap-3 pt-1 text-[11px] text-emerald-800">
+                          {refundRecord?.gatewayRefundId && (
+                            <span className="bg-white/90 px-3 py-1 rounded-xl border border-emerald-200 font-mono font-bold">
+                              Reference: {refundRecord.gatewayRefundId}
+                            </span>
+                          )}
+                          {refundRecord?.processedAt && (
+                            <span>Refunded on: <strong>{formatDate(refundRecord.processedAt)}</strong></span>
+                          )}
+                        </div>
+                      </div>
+                    );
+                  }
+
+                  return (
+                    <div className="p-4 sm:p-5 bg-gradient-to-r from-blue-50 to-indigo-50 border-2 border-blue-300 rounded-2xl space-y-2.5">
+                      <div className="flex items-center justify-between">
+                        <div className="flex items-center gap-2">
+                          <Clock className="w-5 h-5 text-[#155EEF] animate-pulse" />
+                          <span className="font-bold text-blue-950 text-sm">
+                            Pickup Fee Return In Progress
+                          </span>
+                        </div>
+                        <span className="px-2.5 py-0.5 rounded-full text-[10px] font-black uppercase tracking-wider bg-[#155EEF] text-white shadow-xs">
+                          Returning in 2 - 3 Days
+                        </span>
+                      </div>
+                      <p className="text-xs text-blue-900 leading-relaxed">
+                        Since this doorstep request was cancelled, your paid pickup fee of <strong>{formatINR(bookingData.pickupFee)}</strong> will be returned to your original payment method or UPI account within <strong>2 to 3 working days</strong>.
+                      </p>
+                      <div className="p-2.5 rounded-xl bg-white/80 border border-blue-100 flex items-center justify-between text-xs text-blue-950">
+                        <span className="text-[#667085] font-medium">Refund Amount:</span>
+                        <span className="font-mono font-black text-sm text-[#101828]">
+                          {formatINR(bookingData.pickupFee)}
+                        </span>
+                      </div>
+                      <p className="text-[10px] text-blue-700">
+                        Our shop administration initiates the refund automatically. If you do not receive the amount after 3 working days, please contact Mustafa Mobiles at <strong>+91 63801 66056</strong>.
+                      </p>
+                    </div>
+                  );
+                })()}
+
                 {/* Visit Shop Guidance */}
                 <div className="p-4 bg-amber-50/80 border border-amber-200 rounded-2xl text-xs text-amber-950 space-y-2">
                   <div className="flex items-center gap-2 font-bold text-amber-900">

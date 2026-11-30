@@ -15,7 +15,7 @@ export async function GET() {
       serviceBookings: {
         orderBy: { createdAt: "desc" },
         take: 10,
-        include: { serviceCategory: true, quotation: true },
+        include: { serviceCategory: true, quotation: true, payments: { include: { refunds: true } } },
       },
       productOrders: {
         orderBy: { createdAt: "desc" },

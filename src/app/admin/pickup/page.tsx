@@ -17,6 +17,7 @@ import {
   Sparkles,
   X,
   AlertTriangle,
+  IndianRupee,
 } from "lucide-react";
 
 const REJECTION_REASONS = [
@@ -39,6 +40,8 @@ export default function AdminPickupDeliveryPage() {
   const [rejectionBooking, setRejectionBooking] = useState<any>(null);
   const [selectedReason, setSelectedReason] = useState(REJECTION_REASONS[0]);
   const [rejectionNotes, setRejectionNotes] = useState("");
+  const [refundChoice, setRefundChoice] = useState<"SCHEDULE" | "INSTANT">("SCHEDULE");
+  const [instantRefundRef, setInstantRefundRef] = useState("");
   const [submittingRejection, setSubmittingRejection] = useState(false);
 
   const loadData = async () => {
@@ -96,6 +99,8 @@ export default function AdminPickupDeliveryPage() {
           historyTitle: "Pickup Request Rejected by Admin",
           historyComment: reasonText,
           inspectionNotes: `Rejected by Admin: ${reasonText}`,
+          refundImmediate: refundChoice === "INSTANT",
+          refundRefId: instantRefundRef.trim() || undefined,
         }),
       });
 
@@ -105,6 +110,8 @@ export default function AdminPickupDeliveryPage() {
 
       setRejectionBooking(null);
       setRejectionNotes("");
+      setRefundChoice("SCHEDULE");
+      setInstantRefundRef("");
       await loadData();
     } catch (e: any) {
       alert(e.message || "Failed to reject pickup.");
@@ -543,6 +550,78 @@ export default function AdminPickupDeliveryPage() {
                   className="w-full px-3.5 py-2 rounded-xl border border-slate-300 focus:outline-none focus:ring-2 focus:ring-red-500 text-xs text-[#101828]"
                 />
               </div>
+
+              {/* Pickup Fee Refund Notice & Choice */}
+              {rejectionBooking.pickupFeePaid && (
+                <div className="p-3.5 bg-blue-50 border border-blue-200 rounded-2xl space-y-2.5">
+                  <div className="flex items-center justify-between">
+                    <span className="font-bold text-blue-950 flex items-center gap-1.5 text-xs">
+                      <IndianRupee className="w-4 h-4 text-[#155EEF]" />
+                      <span>Customer Paid Pickup Fee: {formatINR(rejectionBooking.pickupFee)}</span>
+                    </span>
+                    <span className="px-2 py-0.5 rounded-md text-[10px] font-bold bg-[#155EEF] text-white">
+                      Online Payment Received
+                    </span>
+                  </div>
+                  <div className="space-y-1.5 text-xs">
+                    <label
+                      className={`flex items-start gap-2 p-2.5 rounded-xl border cursor-pointer transition-all ${
+                        refundChoice === "SCHEDULE"
+                          ? "bg-white border-[#155EEF] shadow-xs"
+                          : "bg-white/60 border-slate-200"
+                      }`}
+                    >
+                      <input
+                        type="radio"
+                        name="pickupRefundAction"
+                        checked={refundChoice === "SCHEDULE"}
+                        onChange={() => setRefundChoice("SCHEDULE")}
+                        className="mt-0.5 text-[#155EEF] focus:ring-[#155EEF]"
+                      />
+                      <div>
+                        <p className="font-bold text-[#101828]">Schedule Return in 2 - 3 Working Days (Recommended)</p>
+                        <p className="text-[11px] text-[#667085] mt-0.5">
+                          Customer tracking page will show: <em>"Pickup fee of {formatINR(rejectionBooking.pickupFee)} will be returned within 2 - 3 working days"</em>.
+                        </p>
+                      </div>
+                    </label>
+
+                    <label
+                      className={`flex items-start gap-2 p-2.5 rounded-xl border cursor-pointer transition-all ${
+                        refundChoice === "INSTANT"
+                          ? "bg-white border-[#155EEF] shadow-xs"
+                          : "bg-white/60 border-slate-200"
+                      }`}
+                    >
+                      <input
+                        type="radio"
+                        name="pickupRefundAction"
+                        checked={refundChoice === "INSTANT"}
+                        onChange={() => setRefundChoice("INSTANT")}
+                        className="mt-0.5 text-[#155EEF] focus:ring-[#155EEF]"
+                      />
+                      <div>
+                        <p className="font-bold text-[#101828]">Immediate Payback (Already Returned / Sending Now)</p>
+                        <p className="text-[11px] text-[#667085] mt-0.5">
+                          Mark as refunded immediately with a reference or UPI transaction number.
+                        </p>
+                      </div>
+                    </label>
+
+                    {refundChoice === "INSTANT" && (
+                      <div className="pt-1.5 pl-6">
+                        <input
+                          type="text"
+                          value={instantRefundRef}
+                          onChange={(e) => setInstantRefundRef(e.target.value)}
+                          placeholder="UPI Reference / UTR / GPay Txn ID (e.g. UPI-987654)"
+                          className="w-full px-3 py-1.5 rounded-xl border border-slate-300 text-xs text-[#101828]"
+                        />
+                      </div>
+                    )}
+                  </div>
+                </div>
+              )}
 
               <div className="pt-2 flex items-center justify-end gap-2 border-t border-slate-100">
                 <button

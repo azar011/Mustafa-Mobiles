@@ -28,6 +28,7 @@ export async function GET(
           orderBy: { createdAt: "desc" },
         },
         payments: {
+          include: { refunds: true },
           orderBy: { createdAt: "desc" },
         },
       },
@@ -100,7 +101,7 @@ export async function PATCH(
 
     const { id } = await params;
     const body = await req.json();
-    const { status, technicianId, inspectionNotes, historyComment, historyTitle } = body;
+    const { status, technicianId, inspectionNotes, historyComment, historyTitle, refundImmediate, refundRefId } = body;
 
     const existing = await prisma.serviceBooking.findFirst({
       where: {
@@ -136,6 +137,7 @@ export async function PATCH(
         quotation: { include: { items: true } },
         pickupRequest: true,
         delivery: true,
+        payments: { include: { refunds: true } },
       },
     });
 
@@ -215,6 +217,85 @@ export async function PATCH(
               where: { id: delivery.id },
               data: { status: "CANCELLED" },
             });
+          }
+
+          // Handle Pickup Fee Refund if customer had paid pickup fee
+          if (existing.pickupFeePaid) {
+            try {
+              let payment =
+                (await prisma.payment.findFirst({
+                  where: { bookingId: existing.id, paymentType: "PICKUP_FEE" },
+                  include: { refunds: true },
+                })) ||
+                (await prisma.payment.findFirst({
+                  where: { bookingId: existing.id },
+                  include: { refunds: true },
+                }));
+
+              if (!payment) {
+                payment = await prisma.payment.create({
+                  data: {
+                    paymentNumber: `MM-PAY-${Date.now().toString().slice(-6)}`,
+                    paymentType: "PICKUP_FEE",
+                    amount: existing.pickupFee || 50,
+                    currency: "INR",
+                    status: refundImmediate ? "REFUNDED" : "SUCCESS",
+                    method: "UPI",
+                    bookingId: existing.id,
+                  },
+                  include: { refunds: true },
+                });
+              }
+
+              const existingRefund = await prisma.refund.findFirst({
+                where: { paymentId: payment.id },
+              });
+
+              if (!existingRefund) {
+                const refundRecord = await prisma.refund.create({
+                  data: {
+                    paymentId: payment.id,
+                    bookingId: existing.id,
+                    amount: existing.pickupFee || 50,
+                    reason: historyComment || "Pickup fee refund on booking cancellation",
+                    status: refundImmediate ? "PROCESSED" : "PENDING",
+                    gatewayRefundId: refundRefId ? String(refundRefId).trim() : null,
+                    processedAt: refundImmediate ? new Date() : null,
+                  },
+                });
+
+                if (refundImmediate) {
+                  await prisma.payment.update({
+                    where: { id: payment.id },
+                    data: { status: "REFUNDED" },
+                  });
+
+                  await prisma.serviceStatusHistory.create({
+                    data: {
+                      bookingId: existing.id,
+                      status: "CANCELLED",
+                      title: `Pickup Fee Refund Completed (₹${existing.pickupFee})`,
+                      comment: `Pickup fee of ₹${existing.pickupFee} refunded to customer account. Reference: ${
+                        refundRefId ? String(refundRefId).trim() : "UPI Payback"
+                      }.`,
+                      changedBy: admin.name || "Mustafa (Owner)",
+                    },
+                  });
+                } else {
+                  await prisma.serviceStatusHistory.create({
+                    data: {
+                      bookingId: existing.id,
+                      status: "CANCELLED",
+                      title: `Pickup Fee Refund Initiated (₹${existing.pickupFee})`,
+                      comment: `Pickup fee of ₹${existing.pickupFee} will be returned to your original payment method / UPI within 2 to 3 working days.`,
+                      changedBy: admin.name || "Mustafa (Owner)",
+                    },
+                  });
+                }
+              }
+            } catch (refundErr) {
+              console.warn("Could not auto-create refund on cancellation:", refundErr);
+            }
           }
         }
       } catch (syncErr) {

@@ -30,7 +30,10 @@ export async function GET(req: Request) {
         delivery: { include: { staff: true } },
         quotation: { include: { items: true } },
         statusHistory: { orderBy: { createdAt: "desc" } },
-        payments: { orderBy: { createdAt: "desc" } },
+        payments: {
+          include: { refunds: true },
+          orderBy: { createdAt: "desc" },
+        },
       },
     });
 

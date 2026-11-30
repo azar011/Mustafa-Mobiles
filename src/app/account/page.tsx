@@ -795,10 +795,39 @@ export default function AccountPage() {
                         </div>
                       )}
 
-                      <div className="pt-2 border-t border-slate-100 flex items-center justify-between">
-                        <span className="text-[11px] font-bold text-[#12B76A]">
-                          {b.pickupFeePaid ? `Pickup Fee Paid ✓` : `Pickup Fee Unpaid`}
-                        </span>
+                      <div className="pt-2 border-t border-slate-100 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                        {isCancelled && b.pickupFeePaid ? (
+                          (() => {
+                            const pickupPayment = (b.payments || []).find(
+                              (p: any) => p.paymentType === "PICKUP_FEE" || p.amount === b.pickupFee
+                            );
+                            const refundRecord =
+                              pickupPayment?.refunds?.[0] ||
+                              (b.payments || []).flatMap((p: any) => p.refunds || [])[0];
+                            const isRefundCompleted =
+                              refundRecord?.status === "PROCESSED" || pickupPayment?.status === "REFUNDED";
+
+                            if (isRefundCompleted) {
+                              return (
+                                <span className="inline-flex items-center gap-1.5 text-xs font-bold text-emerald-700 bg-emerald-50 px-2.5 py-1 rounded-lg border border-emerald-200">
+                                  <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600" />
+                                  <span>Pickup Fee ({formatINR(b.pickupFee)}) Refunded ✓</span>
+                                </span>
+                              );
+                            }
+
+                            return (
+                              <span className="inline-flex items-center gap-1.5 text-xs font-bold text-[#155EEF] bg-[#eff4ff] px-2.5 py-1 rounded-lg border border-[#d1e0ff]">
+                                <Clock className="w-3.5 h-3.5 text-[#155EEF]" />
+                                <span>Pickup Fee ({formatINR(b.pickupFee)}) Returning in 2 - 3 Working Days</span>
+                              </span>
+                            );
+                          })()
+                        ) : (
+                          <span className="text-[11px] font-bold text-[#12B76A]">
+                            {b.pickupFeePaid ? `Pickup Fee Paid ✓` : `Pickup Fee Unpaid`}
+                          </span>
+                        )}
 
                         <Link
                           href={`/track?bookingNumber=${b.bookingNumber}&phone=${customer.phone}`}

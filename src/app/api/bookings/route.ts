@@ -38,7 +38,7 @@ export async function GET(req: Request) {
         quotation: true,
         pickupRequest: { include: { staff: true } },
         delivery: { include: { staff: true } },
-        payments: true,
+        payments: { include: { refunds: true } },
         statusHistory: {
           orderBy: { createdAt: "asc" },
         },
