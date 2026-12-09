@@ -10,8 +10,8 @@ import {
   Truck,
   RotateCcw,
   ExternalLink,
-  MessageCircle,
 } from "lucide-react";
+import { WhatsAppIcon } from "./WhatsAppIcon";
 
 export function Footer() {
   return (
@@ -45,7 +45,7 @@ export function Footer() {
                 rel="noreferrer"
                 className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[#12B76A]/20 text-[#12B76A] border border-[#12B76A]/30 text-xs font-semibold hover:bg-[#12B76A]/30 transition-colors"
               >
-                <MessageCircle className="w-3.5 h-3.5" />
+                <WhatsAppIcon className="w-3.5 h-3.5" />
                 Chat on WhatsApp
               </a>
               <Link

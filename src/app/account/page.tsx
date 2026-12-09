@@ -4,6 +4,7 @@ import React, { useState, useEffect } from "react";
 import Link from "next/link";
 import { formatINR, formatDate } from "@/lib/utils";
 import { DEFAULT_WHATSAPP_NUMBER, buildWhatsAppSupportUrl } from "@/lib/whatsapp";
+import { WhatsAppIcon } from "@/components/WhatsAppIcon";
 import {
   User,
   Phone,
@@ -28,7 +29,6 @@ import {
   Save,
   X,
   Check,
-  MessageCircle,
   Bell,
 } from "lucide-react";
 
@@ -714,7 +714,7 @@ export default function AccountPage() {
               : "text-[#344054] hover:bg-emerald-50 hover:text-emerald-700"
           }`}
         >
-          <MessageCircle className="w-4 h-4" />
+          <WhatsAppIcon className="w-4 h-4" />
           <span>WhatsApp Support</span>
         </button>
 
@@ -904,7 +904,7 @@ export default function AccountPage() {
                             rel="noopener noreferrer"
                             className="px-3 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs flex items-center gap-1.5 shadow-xs transition-all active:scale-95"
                           >
-                            <MessageCircle className="w-3.5 h-3.5 fill-current" />
+                            <WhatsAppIcon className="w-3.5 h-3.5" />
                             <span>WhatsApp</span>
                           </a>
                           <Link
@@ -1004,7 +1004,7 @@ export default function AccountPage() {
                           rel="noopener noreferrer"
                           className="px-3 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs flex items-center gap-1.5 shadow-xs transition-all active:scale-95"
                         >
-                          <MessageCircle className="w-3.5 h-3.5 fill-current" />
+                          <WhatsAppIcon className="w-3.5 h-3.5" />
                           <span>WhatsApp</span>
                         </a>
                         <Link
@@ -1058,7 +1058,7 @@ export default function AccountPage() {
                 <div className="p-4 sm:p-5 bg-[#101828] text-white flex items-center justify-between gap-3">
                   <div className="flex items-center gap-3">
                     <div className="w-10 h-10 sm:w-11 sm:h-11 rounded-2xl bg-[#25D366] text-white flex items-center justify-center shadow-md shadow-emerald-500/20 shrink-0">
-                      <MessageCircle className="w-5 h-5 sm:w-6 sm:h-6 fill-current" />
+                      <WhatsAppIcon className="w-5 h-5 sm:w-6 sm:h-6" />
                     </div>
                     <div>
                       <h3 className="font-black text-sm sm:text-base flex items-center gap-1.5">
@@ -1159,7 +1159,7 @@ export default function AccountPage() {
                       rel="noopener noreferrer"
                       className="w-full sm:w-auto px-6 py-3 rounded-2xl bg-[#16A34A] hover:bg-[#15803D] text-white font-bold text-xs sm:text-sm shadow-md shadow-emerald-600/20 flex items-center justify-center gap-2 shrink-0 transition-all active:scale-95"
                     >
-                      <MessageCircle className="w-4 h-4 fill-current" />
+                      <WhatsAppIcon className="w-4 h-4" />
                       <span>Continue on WhatsApp</span>
                       <ExternalLink className="w-4 h-4" />
                     </a>

@@ -2,13 +2,13 @@
 
 import React, { useState } from "react";
 import { SHOP_GOOGLE_MAPS } from "@/lib/images";
+import { WhatsAppIcon } from "@/components/WhatsAppIcon";
 import {
   MapPin,
   Phone,
   Mail,
   Clock,
   ExternalLink,
-  MessageCircle,
   Star,
   Send,
   CheckCircle2,
@@ -140,7 +140,7 @@ export default function ContactPage() {
               rel="noreferrer"
               className="w-full py-3 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs text-center flex items-center justify-center gap-2 shadow-xs transition-colors"
             >
-              <MessageCircle className="w-4 h-4 fill-current" />
+              <WhatsAppIcon className="w-4 h-4" />
               <span>Chat with Technician on WhatsApp</span>
             </a>
 

@@ -4,7 +4,6 @@ import React, { useState, useEffect } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import {
-  MessageCircle,
   X,
   ExternalLink,
   UserCheck,
@@ -16,6 +15,7 @@ import {
   FileText,
   Sparkles,
 } from "lucide-react";
+import { WhatsAppIcon } from "./WhatsAppIcon";
 import {
   DEFAULT_WHATSAPP_NUMBER,
   buildWhatsAppSupportUrl,
@@ -146,7 +146,7 @@ export function FloatingContact() {
           <div className="px-4 py-3.5 lg:px-5 lg:py-4 bg-[#101828] text-white flex items-center justify-between shrink-0">
             <div className="flex items-center gap-3">
               <div className="relative w-10 h-10 rounded-2xl bg-[#25D366] text-white flex items-center justify-center shadow-md shadow-emerald-500/20 shrink-0">
-                <MessageCircle className="w-5 h-5 fill-current" />
+                <WhatsAppIcon className="w-5 h-5" />
                 <span className="absolute -bottom-0.5 -right-0.5 w-3 h-3 rounded-full bg-emerald-400 border-2 border-[#101828]" />
               </div>
               <div>
@@ -307,7 +307,7 @@ export function FloatingContact() {
               onClick={() => setIsOpen(false)}
               className="w-full py-3.5 lg:py-3 px-4 rounded-2xl bg-[#16A34A] hover:bg-[#15803D] text-white font-bold text-sm lg:text-xs flex items-center justify-center gap-2 shadow-lg shadow-emerald-600/20 transition-all active:scale-[0.98]"
             >
-              <MessageCircle className="w-4 h-4 fill-current" />
+              <WhatsAppIcon className="w-4 h-4" />
               <span>Chat on WhatsApp</span>
               <ExternalLink className="w-3.5 h-3.5 opacity-90" />
             </a>
@@ -327,7 +327,7 @@ export function FloatingContact() {
           {isOpen ? (
             <X className="w-5 h-5 lg:w-4 lg:h-4" />
           ) : (
-            <MessageCircle className="w-6 h-6 lg:w-4 lg:h-4 fill-current" />
+            <WhatsAppIcon className="w-6 h-6 lg:w-4 lg:h-4" />
           )}
         </span>
         <span className="hidden lg:inline font-bold text-xs tracking-tight">
