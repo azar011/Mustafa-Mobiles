@@ -3,6 +3,7 @@
 import React, { useState, useEffect } from "react";
 import Link from "next/link";
 import { formatINR, formatDate } from "@/lib/utils";
+import { DEFAULT_WHATSAPP_NUMBER, buildWhatsAppSupportUrl } from "@/lib/whatsapp";
 import {
   User,
   Phone,
@@ -27,8 +28,7 @@ import {
   Save,
   X,
   Check,
-  MessageSquare,
-  Send,
+  MessageCircle,
   Bell,
 } from "lucide-react";
 
@@ -56,11 +56,10 @@ export default function AccountPage() {
   // Active dashboard tab: 'BOOKINGS' | 'ORDERS' | 'MESSAGES' | 'ADDRESSES' | 'PROFILE'
   const [activeTab, setActiveTab] = useState<"BOOKINGS" | "ORDERS" | "MESSAGES" | "ADDRESSES" | "PROFILE">("BOOKINGS");
 
-  // Chat & Notification state
-  const [chatMessages, setChatMessages] = useState<any[]>([]);
-  const [chatInput, setChatInput] = useState("");
-  const [sendingChat, setSendingChat] = useState(false);
-  const [chatUnreadCount, setChatUnreadCount] = useState(0);
+  // WhatsApp Support & Notification state
+  const [whatsappNumber, setWhatsappNumber] = useState(DEFAULT_WHATSAPP_NUMBER);
+  const [waSelectedRef, setWaSelectedRef] = useState("GENERAL");
+  const [waQuestion, setWaQuestion] = useState("");
   const [notifications, setNotifications] = useState<any[]>([]);
 
   // Profile edit state
@@ -69,27 +68,6 @@ export default function AccountPage() {
   const [editEmail, setEditEmail] = useState("");
   const [editPhone, setEditPhone] = useState("");
   const [savingProfile, setSavingProfile] = useState(false);
-
-  const fetchChatMessages = async (markRead = false) => {
-    if (!customer?.id) return;
-    try {
-      const res = await fetch(`/api/chat/messages?customerId=${customer.id}`);
-      const data = await res.json();
-      if (data.success) {
-        setChatMessages(data.messages || []);
-        setChatUnreadCount(data.unreadCount || 0);
-
-        if (markRead && data.unreadCount > 0) {
-          fetch("/api/chat/read", {
-            method: "POST",
-            headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({ customerId: customer.id, reader: "CUSTOMER" }),
-          }).catch(() => {});
-          setChatUnreadCount(0);
-        }
-      }
-    } catch {}
-  };
 
   const fetchNotifications = async () => {
     if (!customer?.id) return;
@@ -100,32 +78,6 @@ export default function AccountPage() {
         setNotifications(data.notifications || []);
       }
     } catch {}
-  };
-
-  const handleSendChat = async (e?: React.FormEvent) => {
-    if (e) e.preventDefault();
-    if (!chatInput.trim() || sendingChat || !customer?.id) return;
-    const msg = chatInput.trim();
-    setChatInput("");
-    setSendingChat(true);
-    try {
-      const res = await fetch("/api/chat/messages", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          customerId: customer.id,
-          senderName: customer.name,
-          senderType: "CUSTOMER",
-          message: msg,
-        }),
-      });
-      const data = await res.json();
-      if (data.success && data.message) {
-        setChatMessages((prev) => [...prev, data.message]);
-      }
-    } catch {} finally {
-      setSendingChat(false);
-    }
   };
 
   const fetchCustomer = () => {
@@ -146,18 +98,21 @@ export default function AccountPage() {
 
   useEffect(() => {
     fetchCustomer();
+    fetch("/api/settings")
+      .then((res) => res.json())
+      .then((data) => {
+        if (data?.settings?.whatsappNumber) {
+          setWhatsappNumber(data.settings.whatsappNumber);
+        }
+      })
+      .catch(() => {});
   }, []);
 
   useEffect(() => {
     if (customer?.id) {
-      fetchChatMessages(activeTab === "MESSAGES");
       fetchNotifications();
-      const interval = setInterval(() => {
-        fetchChatMessages(activeTab === "MESSAGES");
-      }, 5000);
-      return () => clearInterval(interval);
     }
-  }, [customer?.id, activeTab]);
+  }, [customer?.id]);
 
   // Standard Phone Login / Register Handler
   const handleAuthSubmit = async (e: React.FormEvent) => {
@@ -755,17 +710,12 @@ export default function AccountPage() {
           onClick={() => setActiveTab("MESSAGES")}
           className={`px-4 py-2.5 rounded-xl whitespace-nowrap transition-all flex items-center gap-2 relative ${
             activeTab === "MESSAGES"
-              ? "bg-[#155EEF] text-white shadow-xs"
-              : "text-[#344054] hover:bg-slate-50"
+              ? "bg-emerald-600 text-white shadow-xs"
+              : "text-[#344054] hover:bg-emerald-50 hover:text-emerald-700"
           }`}
         >
-          <MessageSquare className="w-4 h-4" />
-          <span>Chat & Support</span>
-          {chatUnreadCount > 0 && (
-            <span className="px-1.5 py-0.2 rounded-full text-[10px] font-black bg-red-500 text-white animate-pulse">
-              {chatUnreadCount}
-            </span>
-          )}
+          <MessageCircle className="w-4 h-4" />
+          <span>WhatsApp Support</span>
         </button>
 
         <button
@@ -939,13 +889,32 @@ export default function AccountPage() {
                           </span>
                         )}
 
-                        <Link
-                          href={`/track?bookingNumber=${b.bookingNumber}&phone=${customer.phone}`}
-                          className="px-3.5 py-1.5 rounded-xl bg-[#155EEF] hover:bg-[#0040C1] text-white font-bold text-xs flex items-center gap-1 shadow-xs transition-all active:scale-95"
-                        >
-                          <span>Track Live Status</span>
-                          <ArrowRight className="w-3.5 h-3.5" />
-                        </Link>
+                        <div className="flex items-center gap-2">
+                          <a
+                            href={buildWhatsAppSupportUrl({
+                              whatsappNumber,
+                              customerName: customer.name,
+                              customerPhone: customer.phone,
+                              bookingNumber: b.bookingNumber,
+                              deviceLabel: `${b.brand} ${b.model}`,
+                              bookingStatus: b.status,
+                              message: "I have a question regarding this service booking.",
+                            })}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="px-3 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs flex items-center gap-1.5 shadow-xs transition-all active:scale-95"
+                          >
+                            <MessageCircle className="w-3.5 h-3.5 fill-current" />
+                            <span>WhatsApp</span>
+                          </a>
+                          <Link
+                            href={`/track?bookingNumber=${b.bookingNumber}&phone=${customer.phone}`}
+                            className="px-3.5 py-1.5 rounded-xl bg-[#155EEF] hover:bg-[#0040C1] text-white font-bold text-xs flex items-center gap-1 shadow-xs transition-all active:scale-95"
+                          >
+                            <span>Track Live Status</span>
+                            <ArrowRight className="w-3.5 h-3.5" />
+                          </Link>
+                        </div>
                       </div>
                     </div>
                   );
@@ -1022,13 +991,30 @@ export default function AccountPage() {
                         {o.deliveryType === "STORE_PICKUP" ? "Store Pickup" : "Doorstep Delivery"}
                       </span>
 
-                      <Link
-                        href={`/track?orderNumber=${o.orderNumber}&phone=${customer.phone}`}
-                        className="px-3.5 py-1.5 rounded-xl bg-[#155EEF] hover:bg-[#0040C1] text-white font-bold text-xs flex items-center gap-1 shadow-xs transition-all active:scale-95"
-                      >
-                        <span>Track Order</span>
-                        <ArrowRight className="w-3.5 h-3.5" />
-                      </Link>
+                      <div className="flex items-center gap-2">
+                        <a
+                          href={buildWhatsAppSupportUrl({
+                            whatsappNumber,
+                            customerName: customer.name,
+                            customerPhone: customer.phone,
+                            orderNumber: o.orderNumber,
+                            message: "I have a question regarding this product order.",
+                          })}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="px-3 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs flex items-center gap-1.5 shadow-xs transition-all active:scale-95"
+                        >
+                          <MessageCircle className="w-3.5 h-3.5 fill-current" />
+                          <span>WhatsApp</span>
+                        </a>
+                        <Link
+                          href={`/track?orderNumber=${o.orderNumber}&phone=${customer.phone}`}
+                          className="px-3.5 py-1.5 rounded-xl bg-[#155EEF] hover:bg-[#0040C1] text-white font-bold text-xs flex items-center gap-1 shadow-xs transition-all active:scale-95"
+                        >
+                          <span>Track Order</span>
+                          <ArrowRight className="w-3.5 h-3.5" />
+                        </Link>
+                      </div>
                     </div>
                   </div>
                 ))}
@@ -1037,121 +1023,149 @@ export default function AccountPage() {
           </div>
         )}
 
-        {/* TAB 3: CHAT & NOTIFICATIONS */}
-        {activeTab === "MESSAGES" && (
-          <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
-            {/* Left 2 Cols: Live Chatbox */}
-            <div className="lg:col-span-2 bg-white rounded-3xl border border-slate-200/90 shadow-xs flex flex-col h-[520px] overflow-hidden">
-              {/* Chat Header */}
-              <div className="p-4 bg-gradient-to-r from-[#101828] via-[#1D2939] to-[#155EEF] text-white flex items-center justify-between shrink-0">
-                <div className="flex items-center gap-3">
-                  <div className="w-10 h-10 rounded-2xl bg-white/10 border border-white/20 flex items-center justify-center font-black text-sm text-white shadow-xs">
-                    MM
-                  </div>
-                  <div>
-                    <h3 className="font-black text-sm flex items-center gap-1.5">
-                      Mustafa Mobiles Support Team
-                      <ShieldCheck className="w-4 h-4 text-blue-300" />
-                    </h3>
-                    <p className="text-[11px] text-emerald-300 font-semibold flex items-center gap-1">
-                      <span className="animate-pulse">●</span> Official Customer Assistance • Online
-                    </p>
-                  </div>
-                </div>
-                <span className="text-[10px] bg-white/10 px-2.5 py-1 rounded-full font-bold">
-                  Trichy Hub
-                </span>
-              </div>
+        {/* TAB 3: WHATSAPP SUPPORT & NOTIFICATIONS */}
+        {activeTab === "MESSAGES" && (() => {
+          const selectedBooking = serviceBookings.find(
+            (b: any) => `BOOKING:${b.id}` === waSelectedRef
+          );
+          const selectedOrder = productOrders.find(
+            (o: any) => `ORDER:${o.id}` === waSelectedRef
+          );
+          const supportUrl = buildWhatsAppSupportUrl({
+            whatsappNumber,
+            customerName: customer.name,
+            customerPhone: customer.phone,
+            bookingNumber: selectedBooking?.bookingNumber,
+            deviceLabel: selectedBooking
+              ? `${selectedBooking.brand} ${selectedBooking.model}`
+              : null,
+            bookingStatus: selectedBooking?.status,
+            orderNumber: selectedOrder?.orderNumber,
+            message: waQuestion,
+          });
+          const quickQuestions = [
+            "What is the current status of my repair?",
+            "When will the technician arrive for pickup / delivery?",
+            "I have a question about my repair quotation & pricing.",
+            "I need help with a new mobile repair or product inquiry.",
+          ];
 
-              {/* Message Stream */}
-              <div className="flex-1 overflow-y-auto p-4 space-y-3 bg-[#f8fafc] text-xs">
-                {/* Welcome Message */}
-                <div className="flex items-start gap-2 max-w-[85%]">
-                  <div className="w-7 h-7 rounded-full bg-[#155EEF] text-white flex items-center justify-center font-bold text-[10px] shrink-0 mt-0.5">
-                    MM
-                  </div>
-                  <div className="space-y-1">
-                    <div className="p-3 rounded-2xl rounded-tl-xs bg-white border border-slate-200 text-[#101828] shadow-2xs leading-relaxed">
-                      <p className="font-bold text-[#155EEF] text-[11px] mb-0.5">Mustafa Mobiles Support</p>
-                      <p>
-                        Hello {customer.name}! This is your official chat inbox. Any updates or messages from the shop admin will be delivered directly here. You can also message us below.
+          return (
+            <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
+              {/* Left 2 Cols: WhatsApp Support Hub */}
+              <div className="lg:col-span-2 bg-white rounded-3xl border border-slate-200/90 shadow-xs flex flex-col overflow-hidden">
+                {/* Header */}
+                <div className="p-4 sm:p-5 bg-[#101828] text-white flex items-center justify-between gap-3">
+                  <div className="flex items-center gap-3">
+                    <div className="w-10 h-10 sm:w-11 sm:h-11 rounded-2xl bg-[#25D366] text-white flex items-center justify-center shadow-md shadow-emerald-500/20 shrink-0">
+                      <MessageCircle className="w-5 h-5 sm:w-6 sm:h-6 fill-current" />
+                    </div>
+                    <div>
+                      <h3 className="font-black text-sm sm:text-base flex items-center gap-1.5">
+                        Mustafa Mobiles WhatsApp Support
+                        <ShieldCheck className="w-4 h-4 text-emerald-400" />
+                      </h3>
+                      <p className="text-[11px] text-slate-300 font-medium">
+                        ● Chat directly with our service & support team on WhatsApp
                       </p>
                     </div>
                   </div>
+                  <span className="hidden sm:inline-flex text-[11px] bg-white/10 text-emerald-300 border border-white/15 px-3 py-1 rounded-full font-bold shrink-0">
+                    WhatsApp Only
+                  </span>
                 </div>
 
-                {chatMessages.map((m) => {
-                  const isAdmin = m.senderType === "ADMIN";
-                  return (
-                    <div
-                      key={m.id}
-                      className={`flex items-start gap-2 ${
-                        isAdmin ? "max-w-[85%]" : "max-w-[85%] ml-auto flex-row-reverse"
-                      }`}
-                    >
-                      {isAdmin && (
-                        <div className="w-7 h-7 rounded-full bg-[#155EEF] text-white flex items-center justify-center font-bold text-[10px] shrink-0 mt-0.5">
-                          MM
-                        </div>
-                      )}
-                      <div className="space-y-1">
-                        <div
-                          className={`p-3 rounded-2xl shadow-2xs leading-relaxed ${
-                            isAdmin
-                              ? "bg-white border border-slate-200 text-[#101828] rounded-tl-xs"
-                              : "bg-[#155EEF] text-white rounded-tr-xs"
-                          }`}
-                        >
-                          {isAdmin && (
-                            <p className="font-bold text-[#155EEF] text-[10px] mb-0.5">
-                              {m.senderName || "Mustafa (Admin)"}
-                            </p>
-                          )}
-                          <p className="whitespace-pre-wrap">{m.message}</p>
-                        </div>
-                        <div
-                          className={`flex items-center gap-1.5 px-1 text-[10px] text-slate-400 ${
-                            isAdmin ? "" : "justify-end"
-                          }`}
-                        >
-                          <span>
-                            {new Date(m.createdAt).toLocaleTimeString([], {
-                              hour: "2-digit",
-                              minute: "2-digit",
-                            })}
-                          </span>
-                          {!isAdmin && (
-                            <span>{m.isRead ? "✓✓ Read" : "✓ Sent"}</span>
-                          )}
-                        </div>
-                      </div>
+                <div className="p-4 sm:p-6 space-y-4 sm:space-y-5 bg-[#f8fafc] flex-1">
+                  {/* Customer Info Summary */}
+                  <div className="p-3 sm:p-3.5 rounded-2xl bg-white border border-emerald-200 flex flex-wrap items-center justify-between gap-2 text-xs shadow-2xs">
+                    <div className="flex items-center gap-2 text-[#101828] font-bold">
+                      <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0" />
+                      <span>Logged in as {customer.name}</span>
                     </div>
-                  );
-                })}
-              </div>
+                    <span className="font-mono text-emerald-700 font-semibold">
+                      +91 {customer.phone}
+                    </span>
+                  </div>
 
-              {/* Message Composer */}
-              <form
-                onSubmit={handleSendChat}
-                className="p-3 bg-white border-t border-slate-200 flex items-center gap-2 shrink-0"
-              >
-                <input
-                  type="text"
-                  placeholder="Type a message to admin..."
-                  value={chatInput}
-                  onChange={(e) => setChatInput(e.target.value)}
-                  className="flex-1 px-4 py-2.5 rounded-xl border border-slate-300 text-xs focus:outline-none focus:ring-2 focus:ring-[#155EEF] text-[#101828]"
-                />
-                <button
-                  type="submit"
-                  disabled={sendingChat || !chatInput.trim()}
-                  className="px-4 py-2.5 rounded-xl bg-[#155EEF] hover:bg-[#0040C1] text-white font-bold text-xs shadow-xs disabled:opacity-50 flex items-center gap-1.5 shrink-0"
-                >
-                  {sendingChat ? <Loader2 className="w-4 h-4 animate-spin" /> : <Send className="w-4 h-4" />}
-                  <span>Send</span>
-                </button>
-              </form>
-            </div>
+                  {/* Select Service Booking / Order / General */}
+                  <div className="space-y-1.5">
+                    <label className="block text-xs font-bold text-[#344054]">
+                      What is your question about?
+                    </label>
+                    <select
+                      value={waSelectedRef}
+                      onChange={(e) => setWaSelectedRef(e.target.value)}
+                      className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 bg-white text-sm sm:text-xs text-[#101828] font-medium focus:outline-none focus:ring-2 focus:ring-emerald-500"
+                    >
+                      <option value="GENERAL">General / New Service or Product Question</option>
+                      {serviceBookings.map((b: any) => (
+                        <option key={b.id} value={`BOOKING:${b.id}`}>
+                          Service {b.bookingNumber} — {b.brand} {b.model} ({b.status.replace(/_/g, " ")})
+                        </option>
+                      ))}
+                      {productOrders.map((o: any) => (
+                        <option key={o.id} value={`ORDER:${o.id}`}>
+                          Order {o.orderNumber} ({o.status.replace(/_/g, " ")})
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+
+                  {/* Quick Question Chips */}
+                  <div className="space-y-2">
+                    <p className="text-xs font-bold text-[#344054]">
+                      Quick service & support topics:
+                    </p>
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                      {quickQuestions.map((q) => (
+                        <button
+                          key={q}
+                          type="button"
+                          onClick={() => setWaQuestion(q)}
+                          className={`px-3.5 py-2.5 rounded-xl border text-xs font-semibold text-left transition-all ${
+                            waQuestion === q
+                              ? "bg-emerald-600 text-white border-emerald-600 shadow-xs"
+                              : "bg-white border-slate-200 text-slate-700 hover:bg-emerald-50 hover:border-emerald-200"
+                          }`}
+                        >
+                          {q}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+
+                  {/* Question Textarea */}
+                  <div className="space-y-1.5">
+                    <label className="block text-xs font-bold text-[#344054]">
+                      Your Message for Support
+                    </label>
+                    <textarea
+                      rows={4}
+                      value={waQuestion}
+                      onChange={(e) => setWaQuestion(e.target.value)}
+                      placeholder="Write your service-related question, repair query, pickup timing request, or anything else..."
+                      className="w-full px-3.5 py-2.5 rounded-2xl border border-slate-300 bg-white text-sm text-[#101828] focus:outline-none focus:ring-2 focus:ring-emerald-500 resize-none"
+                    />
+                  </div>
+
+                  {/* Launch WhatsApp CTA */}
+                  <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pt-1">
+                    <p className="text-[11px] text-[#667085]">
+                      Opens WhatsApp with your account & selected booking details pre-filled.
+                    </p>
+                    <a
+                      href={supportUrl}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="w-full sm:w-auto px-6 py-3 rounded-2xl bg-[#16A34A] hover:bg-[#15803D] text-white font-bold text-xs sm:text-sm shadow-md shadow-emerald-600/20 flex items-center justify-center gap-2 shrink-0 transition-all active:scale-95"
+                    >
+                      <MessageCircle className="w-4 h-4 fill-current" />
+                      <span>Continue on WhatsApp</span>
+                      <ExternalLink className="w-4 h-4" />
+                    </a>
+                  </div>
+                </div>
+              </div>
 
             {/* Right 1 Col: In-App Notifications Feed */}
             <div className="bg-white rounded-3xl border border-slate-200/90 shadow-xs p-5 space-y-4 h-[520px] overflow-y-auto">
@@ -1192,8 +1206,9 @@ export default function AccountPage() {
                 </div>
               )}
             </div>
-          </div>
-        )}
+            </div>
+          );
+        })()}
 
         {/* TAB 4: SAVED ADDRESSES */}
         {activeTab === "ADDRESSES" && (

@@ -6,7 +6,6 @@ import { Header } from "./Header";
 import { Footer } from "./Footer";
 import { FloatingContact } from "./FloatingContact";
 import { MobileBottomNav } from "./MobileBottomNav";
-import { CustomerChatWidget } from "./CustomerChatWidget";
 
 export function ClientShell({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
@@ -22,7 +21,6 @@ export function ClientShell({ children }: { children: React.ReactNode }) {
       <main className="flex-1">{children}</main>
       <Footer />
       <FloatingContact />
-      <CustomerChatWidget />
       <MobileBottomNav />
     </div>
   );
