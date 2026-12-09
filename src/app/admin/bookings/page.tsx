@@ -97,10 +97,10 @@ const OWNER_WORKFLOW_STAGES = [
 ];
 
 const REJECTION_REASONS = [
+  "Customer requested cancellation on call",
+  "Customer unreachable / No answer on call",
   "Exceeds 20 KM Coverage Limit (Shop visit required)",
   "Defective Motherboard / Device Beyond Repair",
-  "Fake Entry / Unreachable Mobile Number",
-  "Customer Requested Cancellation",
   "Spare Parts Unavailable for this Model",
   "Other Reason",
 ];
@@ -211,15 +211,16 @@ export default function AdminBookingsPage() {
   });
 
   // Resilient 1-Click Action Handler for Mustafa (Owner-Technician)
-  const handleQuickAction = async (newStatus: string, defaultComment?: string) => {
-    if (!selectedBooking) return;
+  const handleQuickAction = async (newStatus: string, defaultComment?: string, targetBooking?: any) => {
+    const target = targetBooking || selectedBooking;
+    if (!target) return;
     setUpdating(true);
     setFeedbackMsg(null);
 
     const comment = actionNotes.trim() || defaultComment || `Stage updated to ${newStatus.replace(/_/g, " ")}`;
 
     try {
-      const res = await fetch(`/api/bookings/${selectedBooking.id}`, {
+      const res = await fetch(`/api/bookings/${target.id}`, {
         method: "PATCH",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
@@ -586,19 +587,23 @@ export default function AdminBookingsPage() {
 
                   {/* PROMINENT 1-TAP THUMB ACTIONS (Directly on Mobile Card) */}
                   <div className="pt-2 border-t border-slate-100 flex flex-wrap gap-2">
-                    {/* Step 1 Intake */}
+                    {/* Step 1 Intake: Call Customer, then Accept or Reject */}
                     {["PENDING_PAYMENT", "PAYMENT_COMPLETED", "PICKUP_REQUESTED"].includes(b.status) && (
                       <button
                         type="button"
                         disabled={updating}
                         onClick={() => {
                           setSelectedBooking(b);
-                          handleQuickAction("PICKUP_ASSIGNED", "Pickup scheduled by Mustafa Mobile.");
+                          handleQuickAction(
+                            "PICKUP_ASSIGNED",
+                            `Admin called +91 ${b.customer?.phone} and accepted doorstep pickup.`,
+                            b
+                          );
                         }}
-                        className="flex-1 py-2.5 px-3 rounded-xl bg-[#155EEF] active:bg-[#0040C1] text-white font-bold text-xs shadow-xs flex items-center justify-center gap-1.5"
+                        className="flex-1 py-2.5 px-3 rounded-xl bg-emerald-600 active:bg-emerald-700 text-white font-bold text-xs shadow-xs flex items-center justify-center gap-1.5"
                       >
-                        <Truck className="w-4 h-4" />
-                        <span>Accept & Schedule Pickup</span>
+                        <CheckCircle2 className="w-4 h-4" />
+                        <span>Accept Pickup</span>
                       </button>
                     )}
 
@@ -609,7 +614,7 @@ export default function AdminBookingsPage() {
                         disabled={updating}
                         onClick={() => {
                           setSelectedBooking(b);
-                          handleQuickAction("DEVICE_PICKED_UP", "Device collected from customer doorstep.");
+                          handleQuickAction("DEVICE_PICKED_UP", "Device collected from customer doorstep.", b);
                         }}
                         className="flex-1 py-2.5 px-3 rounded-xl bg-amber-500 active:bg-amber-600 text-white font-bold text-xs shadow-xs flex items-center justify-center gap-1.5"
                       >
@@ -625,7 +630,7 @@ export default function AdminBookingsPage() {
                         disabled={updating}
                         onClick={() => {
                           setSelectedBooking(b);
-                          handleQuickAction("RECEIVED_AT_SHOP", "Device reached shop and ready for inspection.");
+                          handleQuickAction("RECEIVED_AT_SHOP", "Device reached shop and ready for inspection.", b);
                         }}
                         className="flex-1 py-2.5 px-3 rounded-xl bg-purple-600 active:bg-purple-700 text-white font-bold text-xs shadow-xs flex items-center justify-center gap-1.5"
                       >
@@ -641,7 +646,7 @@ export default function AdminBookingsPage() {
                         disabled={updating}
                         onClick={() => {
                           setSelectedBooking(b);
-                          handleQuickAction("UNDER_INSPECTION", "Inspection & chip diagnosis commenced.");
+                          handleQuickAction("UNDER_INSPECTION", "Inspection & chip diagnosis commenced.", b);
                         }}
                         className="flex-1 py-2.5 px-3 rounded-xl bg-purple-600 active:bg-purple-700 text-white font-bold text-xs shadow-xs flex items-center justify-center gap-1.5"
                       >
@@ -667,7 +672,7 @@ export default function AdminBookingsPage() {
                         disabled={updating}
                         onClick={() => {
                           setSelectedBooking(b);
-                          handleQuickAction("REPAIR_APPROVED", "Customer approved estimate verbally / in store.");
+                          handleQuickAction("REPAIR_APPROVED", "Customer approved estimate verbally / in store.", b);
                         }}
                         className="flex-1 py-2.5 px-3 rounded-xl bg-emerald-600 active:bg-emerald-700 text-white font-bold text-xs shadow-xs flex items-center justify-center gap-1.5"
                       >
@@ -682,7 +687,7 @@ export default function AdminBookingsPage() {
                         disabled={updating}
                         onClick={() => {
                           setSelectedBooking(b);
-                          handleQuickAction("REPAIR_IN_PROGRESS", "Repair work commenced on workbench.");
+                          handleQuickAction("REPAIR_IN_PROGRESS", "Repair work commenced on workbench.", b);
                         }}
                         className="flex-1 py-2.5 px-3 rounded-xl bg-[#155EEF] active:bg-[#0040C1] text-white font-bold text-xs shadow-xs flex items-center justify-center gap-1.5"
                       >
@@ -697,7 +702,7 @@ export default function AdminBookingsPage() {
                         disabled={updating}
                         onClick={() => {
                           setSelectedBooking(b);
-                          handleQuickAction("REPAIR_COMPLETED", "Repair and 24-point testing completed.");
+                          handleQuickAction("REPAIR_COMPLETED", "Repair and 24-point testing completed.", b);
                         }}
                         className="flex-1 py-2.5 px-3 rounded-xl bg-emerald-600 active:bg-emerald-700 text-white font-bold text-xs shadow-xs flex items-center justify-center gap-1.5"
                       >
@@ -713,7 +718,7 @@ export default function AdminBookingsPage() {
                         disabled={updating}
                         onClick={() => {
                           setSelectedBooking(b);
-                          handleQuickAction("OUT_FOR_DELIVERY", "Dispatched for return delivery to customer.");
+                          handleQuickAction("OUT_FOR_DELIVERY", "Dispatched for return delivery to customer.", b);
                         }}
                         className="flex-1 py-2.5 px-3 rounded-xl bg-[#155EEF] active:bg-[#0040C1] text-white font-bold text-xs shadow-xs flex items-center justify-center gap-1.5"
                       >
@@ -728,7 +733,7 @@ export default function AdminBookingsPage() {
                         disabled={updating}
                         onClick={() => {
                           setSelectedBooking(b);
-                          handleQuickAction("DELIVERED", "Delivered safely to customer. Payment collected.");
+                          handleQuickAction("DELIVERED", "Delivered safely to customer. Payment collected.", b);
                         }}
                         className="flex-1 py-2.5 px-3 rounded-xl bg-emerald-600 active:bg-emerald-700 text-white font-bold text-xs shadow-xs flex items-center justify-center gap-1.5"
                       >
@@ -877,8 +882,18 @@ export default function AdminBookingsPage() {
                         </span>
                       </td>
                       <td className="p-4">
-                        <span className="px-2.5 py-1 rounded-md bg-[#eff4ff] text-[#155EEF] font-bold text-[10px]">
-                          {b.status.replace(/_/g, " ")}
+                        <span
+                          className={`px-2.5 py-1 rounded-md font-bold text-[10px] ${
+                            b.status === "PICKUP_REQUESTED"
+                              ? "bg-amber-100 text-amber-800 border border-amber-200"
+                              : b.status === "CANCELLED"
+                              ? "bg-red-50 text-red-700 border border-red-200"
+                              : "bg-[#eff4ff] text-[#155EEF]"
+                          }`}
+                        >
+                          {b.status === "PICKUP_REQUESTED"
+                            ? "CALL & CONFIRM"
+                            : b.status.replace(/_/g, " ")}
                         </span>
                       </td>
                       <td className="p-4 text-[#667085] text-[11px]">
@@ -886,6 +901,37 @@ export default function AdminBookingsPage() {
                       </td>
                       <td className="p-4 text-right">
                         <div className="flex items-center justify-end gap-1.5">
+                          {["PENDING_PAYMENT", "PAYMENT_COMPLETED", "PICKUP_REQUESTED"].includes(b.status) && (
+                            <>
+                              <a
+                                href={`tel:${b.customer?.phone}`}
+                                onClick={(e) => e.stopPropagation()}
+                                className="px-2.5 py-1.5 rounded-lg border border-emerald-200 bg-emerald-50 hover:bg-emerald-100 text-emerald-700 font-bold text-xs flex items-center gap-1"
+                                title="Call Customer to Confirm"
+                              >
+                                <Phone className="w-3.5 h-3.5" />
+                                <span>Call</span>
+                              </a>
+                              <button
+                                type="button"
+                                disabled={updating}
+                                onClick={(e) => {
+                                  e.stopPropagation();
+                                  setSelectedBooking(b);
+                                  handleQuickAction(
+                                    "PICKUP_ASSIGNED",
+                                    `Admin called +91 ${b.customer?.phone} and accepted doorstep pickup.`,
+                                    b
+                                  );
+                                }}
+                                className="px-2.5 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs shadow-xs flex items-center gap-1"
+                                title="Accept Pickup after Call"
+                              >
+                                <CheckCircle2 className="w-3.5 h-3.5" />
+                                <span>Accept</span>
+                              </button>
+                            </>
+                          )}
                           <button
                             type="button"
                             onClick={(e) => {
@@ -1145,15 +1191,45 @@ export default function AdminBookingsPage() {
                       )}
                     </div>
                     <div className="flex flex-wrap gap-2">
+                      <a
+                        href={`tel:${selectedBooking.customer?.phone}`}
+                        className="px-3.5 py-2 rounded-xl bg-emerald-50 hover:bg-emerald-100 text-emerald-700 border border-emerald-200 font-bold text-xs flex items-center gap-1.5"
+                      >
+                        <Phone className="w-3.5 h-3.5" />
+                        <span>Call User (+91 {selectedBooking.customer?.phone})</span>
+                      </a>
                       <button
                         type="button"
                         disabled={updating}
-                        onClick={() => handleQuickAction("PICKUP_ASSIGNED", "Pickup scheduled by Mustafa Mobile.")}
-                        className="px-3.5 py-2 rounded-xl bg-[#155EEF] hover:bg-[#0040C1] text-white font-bold text-xs shadow-xs flex items-center gap-1.5 disabled:opacity-50"
+                        onClick={() =>
+                          handleQuickAction(
+                            "PICKUP_ASSIGNED",
+                            `Admin called +91 ${selectedBooking.customer?.phone} and accepted doorstep pickup.`
+                          )
+                        }
+                        className="px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs shadow-xs flex items-center gap-1.5 disabled:opacity-50"
                       >
-                        <Truck className="w-3.5 h-3.5" />
-                        <span>Accept & Schedule Pickup</span>
+                        <CheckCircle2 className="w-3.5 h-3.5" />
+                        <span>Confirm & Accept Pickup</span>
                       </button>
+                      {selectedBooking.status !== "CANCELLED" && selectedBooking.status !== "DELIVERED" && (
+                        <button
+                          type="button"
+                          disabled={updating}
+                          onClick={() => {
+                            setRejectionBooking(selectedBooking);
+                            setSelectedReason(
+                              selectedBooking.distanceKm > 20
+                                ? REJECTION_REASONS[2]
+                                : REJECTION_REASONS[0]
+                            );
+                          }}
+                          className="px-3.5 py-2 rounded-xl border border-red-200 bg-red-50 hover:bg-red-100 text-red-700 font-bold text-xs flex items-center gap-1.5 disabled:opacity-50"
+                        >
+                          <X className="w-3.5 h-3.5" />
+                          <span>Reject Pickup</span>
+                        </button>
+                      )}
                     </div>
                   </div>
 

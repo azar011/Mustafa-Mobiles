@@ -281,10 +281,9 @@ export default function BookServicePage() {
       }
 
       setConfirmedBooking(data.booking);
-      setPaymentOrder(data.paymentOrder);
-      setIsPaymentModalOpen(true);
+      setStep(6);
     } catch (err: any) {
-      setError(err.message || "Failed to initiate booking payment.");
+      setError(err.message || "Failed to submit pickup request.");
     } finally {
       setIsSubmitting(false);
     }
@@ -303,7 +302,7 @@ export default function BookServicePage() {
   };
 
   return (
-    <div className="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8 py-10 space-y-8">
+    <div className="max-w-4xl mx-auto px-3 sm:px-6 lg:px-8 py-6 sm:py-10 space-y-6 sm:space-y-8">
       {/* Page Title */}
       <div className="text-center space-y-2">
         <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-[#eff4ff] text-[#155EEF] font-semibold text-xs">
@@ -326,8 +325,8 @@ export default function BookServicePage() {
             { num: 2, label: "Problem" },
             { num: 3, label: "Address" },
             { num: 4, label: "Coverage" },
-            { num: 5, label: "Pickup Fee" },
-            { num: 6, label: "Confirmed" },
+            { num: 5, label: "Review Request" },
+            { num: 6, label: "Requested" },
           ].map((s) => (
             <div
               key={s.num}
@@ -380,7 +379,7 @@ export default function BookServicePage() {
 
       {/* ================= STEP 1: SELECT YOUR DEVICE ================= */}
       {step === 1 && (
-        <div className="bg-white rounded-3xl p-6 sm:p-8 border border-slate-200 shadow-sm space-y-6">
+        <div className="bg-white rounded-2xl sm:rounded-3xl p-4 sm:p-8 border border-slate-200 shadow-sm space-y-6">
           <div className="flex items-center justify-between border-b border-slate-100 pb-4">
             <div>
               <h2 className="text-xl font-black text-[#101828]">Step 1: Select Your Device</h2>
@@ -468,7 +467,7 @@ export default function BookServicePage() {
 
       {/* ================= STEP 2: SELECT YOUR PROBLEM ================= */}
       {step === 2 && (
-        <div className="bg-white rounded-3xl p-6 sm:p-8 border border-slate-200 shadow-sm space-y-6">
+        <div className="bg-white rounded-2xl sm:rounded-3xl p-4 sm:p-8 border border-slate-200 shadow-sm space-y-6">
           <div className="flex items-center justify-between border-b border-slate-100 pb-4">
             <div>
               <h2 className="text-xl font-black text-[#101828]">Step 2: Select Your Problem</h2>
@@ -603,7 +602,7 @@ export default function BookServicePage() {
 
       {/* ================= STEP 3: ENTER PICKUP ADDRESS ================= */}
       {step === 3 && (
-        <div className="bg-white rounded-3xl p-6 sm:p-8 border border-slate-200 shadow-sm space-y-6">
+        <div className="bg-white rounded-2xl sm:rounded-3xl p-4 sm:p-8 border border-slate-200 shadow-sm space-y-6">
           <div className="flex items-center justify-between border-b border-slate-100 pb-4">
             <div>
               <h2 className="text-xl font-black text-[#101828]">Step 3: Enter Pickup Address</h2>
@@ -863,7 +862,7 @@ export default function BookServicePage() {
 
       {/* ================= STEP 4: CHECK SERVICE AVAILABILITY ================= */}
       {step === 4 && distanceResult && (
-        <div className="bg-white rounded-3xl p-6 sm:p-8 border border-slate-200 shadow-sm space-y-6">
+        <div className="bg-white rounded-2xl sm:rounded-3xl p-4 sm:p-8 border border-slate-200 shadow-sm space-y-6">
           <div className="flex items-center justify-between border-b border-slate-100 pb-4">
             <div>
               <h2 className="text-xl font-black text-[#101828]">Step 4: Service Availability Result</h2>
@@ -937,7 +936,7 @@ export default function BookServicePage() {
                   onClick={() => setStep(5)}
                   className="w-full sm:w-auto px-6 py-3 rounded-xl bg-[#155EEF] hover:bg-[#0040C1] text-white font-bold text-sm flex items-center justify-center gap-2 shadow-sm transition-all active:scale-95"
                 >
-                  <span>Continue to Pickup Payment</span>
+                  <span>Review & Request Pickup</span>
                   <ArrowRight className="w-4 h-4" />
                 </button>
               </div>
@@ -1011,14 +1010,14 @@ export default function BookServicePage() {
         </div>
       )}
 
-      {/* ================= STEP 5: PICKUP PAYMENT ================= */}
+      {/* ================= STEP 5: REVIEW & SUBMIT PICKUP REQUEST ================= */}
       {step === 5 && (
-        <div className="bg-white rounded-3xl p-6 sm:p-8 border border-slate-200 shadow-sm space-y-6">
+        <div className="bg-white rounded-2xl sm:rounded-3xl p-4 sm:p-8 border border-slate-200 shadow-sm space-y-6">
           <div className="flex items-center justify-between border-b border-slate-100 pb-4">
             <div>
-              <h2 className="text-xl font-black text-[#101828]">Step 5: Pickup Fee Payment</h2>
+              <h2 className="text-xl font-black text-[#101828]">Step 5: Review & Request Pickup</h2>
               <p className="text-xs text-[#667085]">
-                Clear fee breakdown. Repair charges are confirmed only after inspection & your approval.
+                Submit your pickup request first. Our admin will call you to confirm and accept or reject the pickup.
               </p>
             </div>
             <span className="text-xs font-mono font-bold text-[#155EEF] bg-[#eff4ff] px-2.5 py-1 rounded-md">
@@ -1032,7 +1031,7 @@ export default function BookServicePage() {
               <div>
                 <span className="font-bold text-[#101828] text-sm">Doorstep Device Pickup Charge</span>
                 <p className="text-xs text-[#667085]">
-                  {distanceResult?.distanceKm || 5.0} KM from Mustafa Mobile Shop
+                  {distanceResult?.distanceKm || 5.0} KM from Mustafa Mobile Shop (Pay after admin confirmation)
                 </p>
               </div>
               <span className="text-base font-black text-[#101828]">{formatINR(configuredPickupFee)}</span>
@@ -1040,45 +1039,46 @@ export default function BookServicePage() {
 
             <div className="p-4 flex items-center justify-between text-[#344054]">
               <div>
-                <span className="text-sm font-medium">Device Inspection & Diagnostics</span>
-                <p className="text-xs text-[#667085]">Conducted by master technician at shop</p>
+                <span className="text-sm font-medium">Admin Confirmation Call</span>
+                <p className="text-xs text-[#667085]">Admin calls +91 {customerPhone} to confirm issue & pickup slot</p>
               </div>
-              <span className="text-xs font-bold text-[#12B76A] uppercase tracking-wider bg-[#edfcf2] px-2.5 py-1 rounded-md">
-                Included / Free
+              <span className="text-xs font-bold text-[#155EEF] uppercase tracking-wider bg-[#eff4ff] px-2.5 py-1 rounded-md">
+                Step 1: Call & Confirm
               </span>
             </div>
 
             <div className="p-4 flex items-center justify-between text-[#344054]">
               <div>
-                <span className="text-sm font-medium">Additional Repair & Spare Parts Charges</span>
+                <span className="text-sm font-medium">Device Inspection & Repair Charges</span>
                 <p className="text-xs text-[#667085]">
                   Quotation sent after inspection; approved by you before fixing
                 </p>
               </div>
               <span className="text-xs font-semibold text-[#667085] italic">
-                To be confirmed
+                Quoted after check
               </span>
             </div>
 
             <div className="p-5 bg-[#eff4ff] flex items-center justify-between border-t-2 border-slate-200">
               <div>
                 <span className="text-xs font-bold uppercase tracking-wider text-[#667085]">
-                  Total Pickup Payment Due Now
+                  Amount Payable Now
                 </span>
-                <p className="text-2xl font-black text-[#101828]">{formatINR(configuredPickupFee)}</p>
+                <p className="text-2xl font-black text-[#101828]">₹0.00</p>
               </div>
               <div className="text-right">
-                <span className="text-xs text-[#667085]">Settles To</span>
-                <p className="text-xs font-bold text-[#155EEF]">Mustafa Mobile (City Union Bank)</p>
+                <span className="text-xs text-[#667085]">Pickup Fee After Confirmation</span>
+                <p className="text-xs font-bold text-[#155EEF]">{formatINR(configuredPickupFee)} (Online or at Doorstep)</p>
               </div>
             </div>
           </div>
 
           {/* Policy reassurance */}
           <div className="p-4 bg-blue-50/60 border border-blue-200 rounded-xl text-[#344054] text-xs leading-relaxed space-y-1">
-            <p className="font-bold text-[#101828]">Customer Guarantee:</p>
-            <p>• Initial pickup fee is collected upfront to confirm pickup dispatch.</p>
-            <p>• We never charge for repairs without your written quotation approval.</p>
+            <p className="font-bold text-[#101828]">How Pickup Confirmation Works:</p>
+            <p>• Submit your pickup request with ₹0 upfront.</p>
+            <p>• Our admin will receive your request, call <strong>+91 {customerPhone}</strong> to confirm details, and either <strong>Accept</strong> or <strong>Reject</strong> the pickup.</p>
+            <p>• You can track the admin&apos;s decision live in your Account or Track page.</p>
           </div>
 
           <div className="flex flex-col-reverse sm:flex-row items-stretch sm:items-center justify-between gap-3 pt-4 border-t border-slate-100">
@@ -1099,12 +1099,12 @@ export default function BookServicePage() {
               {isSubmitting ? (
                 <>
                   <Loader2 className="w-4 h-4 animate-spin" />
-                  <span>Processing...</span>
+                  <span>Submitting Request...</span>
                 </>
               ) : (
                 <>
-                  <CreditCard className="w-4 h-4 shrink-0" />
-                  <span>Pay Pickup Fee & Confirm Booking ({formatINR(configuredPickupFee)})</span>
+                  <CheckCircle2 className="w-4 h-4 shrink-0" />
+                  <span>Submit Pickup Request</span>
                 </>
               )}
             </button>
@@ -1112,68 +1112,73 @@ export default function BookServicePage() {
         </div>
       )}
 
-      {/* ================= STEP 6: CONFIRMATION ================= */}
+      {/* ================= STEP 6: REQUEST SUBMITTED ================= */}
       {step === 6 && confirmedBooking && (
-        <div className="bg-white rounded-3xl p-6 sm:p-8 border border-slate-200 shadow-sm space-y-8">
-          <div className="text-center space-y-3">
-            <div className="w-16 h-16 rounded-full bg-[#edfcf2] text-[#12B76A] flex items-center justify-center mx-auto shadow-xs">
-              <CheckCircle2 className="w-10 h-10" />
+        <div className="bg-white rounded-2xl sm:rounded-3xl p-4 sm:p-8 border border-slate-200 shadow-sm space-y-6 sm:space-y-8">
+          <div className="text-center space-y-2.5 sm:space-y-3">
+            <div className="w-14 h-14 sm:w-16 sm:h-16 rounded-full bg-[#eff4ff] text-[#155EEF] flex items-center justify-center mx-auto shadow-xs">
+              <Phone className="w-7 h-7 sm:w-8 sm:h-8" />
             </div>
-            <span className="px-3 py-1 rounded-full bg-[#edfcf2] text-[#12B76A] font-bold text-xs uppercase tracking-wider">
-              Pickup Fee Paid & Confirmed
-            </span>
-            <h2 className="text-2xl sm:text-3xl font-black text-[#101828]">
+            <div>
+              <span className="inline-block px-3.5 py-1 rounded-full bg-amber-50 text-amber-800 border border-amber-200 font-bold text-[11px] sm:text-xs uppercase tracking-wider">
+                Awaiting Admin Confirmation Call
+              </span>
+            </div>
+            <h2 className="text-xl sm:text-3xl font-black text-[#101828] tracking-tight">
               {confirmedBooking.bookingNumber}
             </h2>
-            <p className="text-xs sm:text-sm text-[#667085] max-w-md mx-auto">
-              Your service request is confirmed! The technician will collect your {brand} {model} from your doorstep.
+            <p className="text-xs sm:text-sm text-[#667085] max-w-md mx-auto leading-relaxed">
+              Your pickup request for <strong>{brand} {model}</strong> has been sent to Mustafa Mobiles. Our admin will call you on <strong className="whitespace-nowrap">+91 {customerPhone}</strong> to confirm and accept or reject your pickup.
             </p>
           </div>
 
           {/* Printable Receipt Card */}
-          <div className="border border-slate-200 rounded-2xl p-6 bg-[#f8fafc] space-y-5">
-            <div className="flex items-center justify-between border-b border-slate-200 pb-3">
+          <div className="border border-slate-200 rounded-2xl p-4 sm:p-6 bg-[#f8fafc] space-y-4 sm:space-y-5">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 border-b border-slate-200 pb-3.5">
               <div>
-                <span className="text-xs font-bold text-[#667085] uppercase tracking-wider">
-                  Mustafa Mobile Receipt
+                <span className="text-[11px] font-bold text-[#667085] uppercase tracking-wider block">
+                  Mustafa Mobile Pickup Request
                 </span>
-                <h3 className="font-black text-[#101828] text-base">
+                <h3 className="font-black text-[#101828] text-base sm:text-lg mt-0.5">
                   Booking #{confirmedBooking.bookingNumber}
                 </h3>
               </div>
-              <span className="px-3 py-1 rounded-full bg-[#edfcf2] text-[#12B76A] font-bold text-xs">
-                PAID {formatINR(confirmedBooking.pickupFee || configuredPickupFee)}
+              <span className="self-start sm:self-auto whitespace-nowrap px-3 py-1 rounded-full bg-amber-50 text-amber-800 border border-amber-200 font-bold text-[11px]">
+                AWAITING ADMIN CALL
               </span>
             </div>
 
-            <div className="grid grid-cols-2 sm:grid-cols-3 gap-4 text-xs">
-              <div>
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2.5 sm:gap-4 text-xs">
+              <div className="flex items-center justify-between sm:block py-1.5 sm:py-0 border-b border-slate-200/70 sm:border-b-0">
                 <span className="text-[#667085]">Customer Name</span>
-                <p className="font-bold text-[#101828] mt-0.5">{customerName}</p>
+                <p className="font-bold text-[#101828] sm:mt-0.5">{customerName}</p>
               </div>
-              <div>
+              <div className="flex items-center justify-between sm:block py-1.5 sm:py-0 border-b border-slate-200/70 sm:border-b-0">
                 <span className="text-[#667085]">Mobile Number</span>
-                <p className="font-bold text-[#101828] mt-0.5">+91 {customerPhone}</p>
+                <p className="font-mono font-bold text-[#101828] sm:mt-0.5 whitespace-nowrap">+91 {customerPhone}</p>
               </div>
-              <div>
+              <div className="flex items-center justify-between sm:block py-1.5 sm:py-0 border-b border-slate-200/70 sm:border-b-0">
                 <span className="text-[#667085]">Device</span>
-                <p className="font-bold text-[#101828] mt-0.5">{brand} {model}</p>
+                <p className="font-bold text-[#101828] sm:mt-0.5">{brand} {model}</p>
               </div>
-              <div>
+              <div className="flex items-center justify-between sm:block py-1.5 sm:py-0 border-b border-slate-200/70 sm:border-b-0">
                 <span className="text-[#667085]">Distance</span>
-                <p className="font-bold text-[#101828] mt-0.5">{confirmedBooking.distanceKm} KM</p>
+                <p className="font-bold text-[#101828] sm:mt-0.5">{confirmedBooking.distanceKm} KM</p>
               </div>
-              <div>
-                <span className="text-[#667085]">Pickup Payment</span>
-                <p className="font-bold text-[#12B76A] mt-0.5">Verified Online</p>
+              <div className="flex items-center justify-between sm:block py-1.5 sm:py-0 border-b border-slate-200/70 sm:border-b-0">
+                <span className="text-[#667085]">Pickup Fee</span>
+                <p className="font-bold text-[#101828] sm:mt-0.5 text-right sm:text-left">
+                  {formatINR(confirmedBooking.pickupFee || configuredPickupFee)}{" "}
+                  <span className="text-[11px] font-medium text-[#667085]">(After Confirmation)</span>
+                </p>
               </div>
-              <div>
+              <div className="flex items-center justify-between sm:block py-1.5 sm:py-0 border-b border-slate-200/70 sm:border-b-0">
                 <span className="text-[#667085]">Status</span>
-                <p className="font-bold text-[#155EEF] mt-0.5">PICKUP SCHEDULED</p>
+                <p className="font-bold text-amber-700 sm:mt-0.5 whitespace-nowrap">AWAITING CONFIRMATION</p>
               </div>
-              <div className="col-span-2 sm:col-span-3">
-                <span className="text-[#667085]">Pickup Address</span>
-                <p className="font-bold text-[#101828] mt-0.5">
+              <div className="sm:col-span-2 lg:col-span-3 pt-1 sm:pt-0">
+                <span className="text-[#667085] block">Pickup Address</span>
+                <p className="font-bold text-[#101828] mt-0.5 leading-relaxed">
                   {doorNo}, {street ? `${street}, ` : ""}{area}, {city} - {pincode}
                 </p>
               </div>

@@ -153,9 +153,38 @@ export async function PATCH(
         },
       });
 
-      // Synchronize with PickupRequest or Delivery entities as appropriate
+      // Synchronize with PickupRequest, Delivery, and Customer Notifications as appropriate
       try {
-        if (normalizedStatus === "DEVICE_PICKED_UP") {
+        if (normalizedStatus === "PICKUP_ASSIGNED") {
+          const pickupReq = await prisma.pickupRequest.findFirst({ where: { bookingId: existing.id } });
+          if (pickupReq) {
+            await prisma.pickupRequest.update({
+              where: { id: pickupReq.id },
+              data: {
+                status: "ASSIGNED",
+                notes: historyComment || "Admin called customer and accepted pickup.",
+              },
+            });
+          } else {
+            await prisma.pickupRequest.create({
+              data: {
+                bookingId: existing.id,
+                status: "ASSIGNED",
+                notes: historyComment || "Admin called customer and accepted pickup.",
+              },
+            });
+          }
+
+          await prisma.notification.create({
+            data: {
+              customerId: existing.customerId,
+              title: "Pickup Request Accepted ✓",
+              message: `Mustafa Mobiles confirmed and accepted your pickup request (${existing.bookingNumber}) for ${existing.brand} ${existing.model}.${historyComment ? ` Note: ${historyComment}` : ""}`,
+              type: "BOOKING_UPDATE",
+              payload: { bookingId: existing.id, bookingNumber: existing.bookingNumber },
+            },
+          });
+        } else if (normalizedStatus === "DEVICE_PICKED_UP") {
           const pickupReq = await prisma.pickupRequest.findFirst({ where: { bookingId: existing.id } });
           if (pickupReq) {
             await prisma.pickupRequest.update({
@@ -218,6 +247,16 @@ export async function PATCH(
               data: { status: "CANCELLED" },
             });
           }
+
+          await prisma.notification.create({
+            data: {
+              customerId: existing.customerId,
+              title: "Pickup Request Rejected",
+              message: `Your pickup request (${existing.bookingNumber}) for ${existing.brand} ${existing.model} was rejected.${historyComment ? ` Reason: ${historyComment}` : ""}`,
+              type: "BOOKING_UPDATE",
+              payload: { bookingId: existing.id, bookingNumber: existing.bookingNumber },
+            },
+          });
 
           // Handle Pickup Fee Refund if customer had paid pickup fee
           if (existing.pickupFeePaid) {

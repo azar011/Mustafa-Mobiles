@@ -80,8 +80,8 @@ export default function AccountPage() {
     } catch {}
   };
 
-  const fetchCustomer = () => {
-    setLoading(true);
+  const fetchCustomer = (silent = false) => {
+    if (!silent) setLoading(true);
     fetch("/api/auth/customer/me")
       .then((res) => res.json())
       .then((data) => {
@@ -92,8 +92,12 @@ export default function AccountPage() {
           setEditPhone(data.customer.phone || "");
         }
       })
-      .catch(() => setCustomer(null))
-      .finally(() => setLoading(false));
+      .catch(() => {
+        if (!silent) setCustomer(null);
+      })
+      .finally(() => {
+        if (!silent) setLoading(false);
+      });
   };
 
   useEffect(() => {
@@ -109,9 +113,19 @@ export default function AccountPage() {
   }, []);
 
   useEffect(() => {
-    if (customer?.id) {
+    if (!customer?.id) return;
+    fetchNotifications();
+
+    const refreshAll = () => {
+      fetchCustomer(true);
       fetchNotifications();
-    }
+    };
+    const interval = setInterval(refreshAll, 12000);
+    window.addEventListener("focus", refreshAll);
+    return () => {
+      clearInterval(interval);
+      window.removeEventListener("focus", refreshAll);
+    };
   }, [customer?.id]);
 
   // Standard Phone Login / Register Handler
@@ -805,12 +819,53 @@ export default function AccountPage() {
                           className={`px-3 py-1 rounded-full text-[10px] font-black uppercase tracking-wide border ${
                             isCancelled
                               ? "bg-red-50 text-red-700 border-red-200"
+                              : b.status === "PICKUP_REQUESTED"
+                              ? "bg-amber-50 text-amber-800 border-amber-200"
+                              : b.status === "PICKUP_ASSIGNED"
+                              ? "bg-emerald-50 text-emerald-700 border-emerald-200"
                               : "bg-[#eff4ff] text-[#155EEF] border-[#d1e0ff]"
                           }`}
                         >
-                          {isCancelled ? "REJECTED / CANCELLED" : b.status.replace(/_/g, " ")}
+                          {isCancelled
+                            ? "PICKUP REJECTED"
+                            : b.status === "PICKUP_REQUESTED"
+                            ? "AWAITING ADMIN CALL"
+                            : b.status === "PICKUP_ASSIGNED"
+                            ? "PICKUP ACCEPTED ✓"
+                            : b.status.replace(/_/g, " ")}
                         </span>
                       </div>
+
+                      {b.status === "PICKUP_REQUESTED" && (
+                        <div className="p-2.5 rounded-xl bg-amber-50/80 border border-amber-200 text-[11px] text-amber-950 font-medium flex items-start gap-2">
+                          <Phone className="w-3.5 h-3.5 text-amber-700 shrink-0 mt-0.5" />
+                          <span>
+                            Admin received your pickup request and will call <strong>+91 {customer.phone}</strong> shortly to confirm and accept or reject the pickup.
+                          </span>
+                        </div>
+                      )}
+
+                      {b.status === "PICKUP_ASSIGNED" && (
+                        <div className="p-2.5 rounded-xl bg-emerald-50/80 border border-emerald-200 text-[11px] text-emerald-950 font-medium flex items-start gap-2">
+                          <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600 shrink-0 mt-0.5" />
+                          <span>
+                            Pickup accepted by Mustafa Mobiles! Our team is scheduled to collect your device.{!b.pickupFeePaid ? ` Pickup fee (${formatINR(b.pickupFee)}) can be paid online in Track or at doorstep.` : ""}
+                          </span>
+                        </div>
+                      )}
+
+                      {isCancelled && (
+                        <div className="p-2.5 rounded-xl bg-red-50 border border-red-200 text-[11px] text-red-900 space-y-0.5">
+                          <span className="font-bold text-red-800 uppercase text-[10px] tracking-wider block">
+                            Admin Decision / Reason:
+                          </span>
+                          <p className="font-medium">
+                            {b.statusHistory?.find((h: any) => h.status === "CANCELLED")?.comment ||
+                              b.inspectionNotes ||
+                              "Pickup request was rejected by admin."}
+                          </p>
+                        </div>
+                      )}
 
                       <div className="p-3 bg-slate-50 rounded-xl border border-slate-100 text-xs space-y-1">
                         <div className="flex items-center justify-between">

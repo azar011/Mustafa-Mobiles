@@ -23,10 +23,10 @@ import {
 } from "lucide-react";
 
 const REJECTION_REASONS = [
+  "Customer requested cancellation on call",
+  "Customer unreachable / No answer on call",
   "Exceeds 20 KM Coverage Limit (Shop visit required)",
   "Defective Motherboard / Device Beyond Repair",
-  "Fake Entry / Unreachable Mobile Number",
-  "Customer Requested Cancellation",
   "Spare Parts Unavailable for this Model",
   "Other Reason",
 ];
@@ -259,8 +259,16 @@ export default function AdminPickupDeliveryPage() {
                       </div>
 
                       <div className="flex items-center gap-2">
-                        <span className="px-2.5 py-1 rounded-md text-[10px] font-bold bg-[#eff4ff] text-[#155EEF]">
-                          {b.status.replace(/_/g, " ")}
+                        <span
+                          className={`px-2.5 py-1 rounded-md text-[10px] font-bold ${
+                            b.status === "PICKUP_REQUESTED"
+                              ? "bg-amber-100 text-amber-800 border border-amber-200 animate-pulse"
+                              : "bg-[#eff4ff] text-[#155EEF]"
+                          }`}
+                        >
+                          {b.status === "PICKUP_REQUESTED"
+                            ? "CALL & CONFIRM PICKUP"
+                            : b.status.replace(/_/g, " ")}
                         </span>
                         <span
                           className={`px-2 py-0.5 rounded text-[10px] font-bold ${
@@ -312,21 +320,50 @@ export default function AdminPickupDeliveryPage() {
                       </div>
 
                       {/* Primary Lifecycle Action Buttons */}
-                      <div className="flex flex-wrap items-center gap-2">
-                        {/* Pickups */}
+                      <div className="space-y-2">
+                        {/* New Pickup Request: Admin calls user first, then Accepts or Rejects */}
                         {["PENDING_PAYMENT", "PAYMENT_COMPLETED", "PICKUP_REQUESTED"].includes(b.status) && (
-                          <button
-                            type="button"
-                            disabled={updatingId === b.id}
-                            onClick={(e) => {
-                              e.stopPropagation();
-                              handleUpdateStatus(b.id, "PICKUP_ASSIGNED", "Pickup scheduled by Mustafa Mobile.");
-                            }}
-                            className="w-full py-2.5 px-3 rounded-xl bg-[#155EEF] active:bg-[#0040C1] text-white font-bold text-xs shadow-xs flex items-center justify-center gap-1.5"
-                          >
-                            <Truck className="w-4 h-4" />
-                            <span>Accept & Go for Pickup</span>
-                          </button>
+                          <div className="p-2.5 rounded-xl bg-amber-50/80 border border-amber-200 space-y-2">
+                            <p className="text-[11px] font-bold text-amber-900 flex items-center gap-1.5">
+                              <Phone className="w-3.5 h-3.5 text-amber-700" />
+                              <span>Step 1: Call customer (+91 {b.customer?.phone}) to confirm, then Accept or Reject</span>
+                            </p>
+                            <div className="grid grid-cols-2 gap-2">
+                              <button
+                                type="button"
+                                disabled={updatingId === b.id}
+                                onClick={(e) => {
+                                  e.stopPropagation();
+                                  handleUpdateStatus(
+                                    b.id,
+                                    "PICKUP_ASSIGNED",
+                                    `Admin called +91 ${b.customer?.phone} and accepted doorstep pickup.`
+                                  );
+                                }}
+                                className="py-2.5 px-3 rounded-xl bg-emerald-600 hover:bg-emerald-700 active:bg-emerald-800 text-white font-bold text-xs shadow-xs flex items-center justify-center gap-1.5"
+                              >
+                                <CheckCircle2 className="w-4 h-4" />
+                                <span>Accept Pickup</span>
+                              </button>
+                              <button
+                                type="button"
+                                disabled={updatingId === b.id}
+                                onClick={(e) => {
+                                  e.stopPropagation();
+                                  setRejectionBooking(b);
+                                  setSelectedReason(
+                                    b.distanceKm > 20
+                                      ? REJECTION_REASONS[2]
+                                      : REJECTION_REASONS[0]
+                                  );
+                                }}
+                                className="py-2.5 px-3 rounded-xl border border-red-200 bg-red-50 hover:bg-red-100 active:bg-red-200 text-red-700 font-bold text-xs shadow-xs flex items-center justify-center gap-1.5"
+                              >
+                                <X className="w-4 h-4" />
+                                <span>Reject Pickup</span>
+                              </button>
+                            </div>
+                          </div>
                         )}
 
                         {["PICKUP_ASSIGNED", "PICKUP_SCHEDULED"].includes(b.status) && (
@@ -369,8 +406,8 @@ export default function AdminPickupDeliveryPage() {
                           </a>
                         )}
 
-                        {/* Reject Pickup Button for uncollected requests */}
-                        {["PENDING_PAYMENT", "PAYMENT_COMPLETED", "PICKUP_REQUESTED", "PICKUP_ASSIGNED", "PICKUP_SCHEDULED"].includes(b.status) && (
+                        {/* Reject Pickup Button for already-scheduled requests before collection */}
+                        {["PICKUP_ASSIGNED", "PICKUP_SCHEDULED"].includes(b.status) && (
                           <button
                             type="button"
                             disabled={updatingId === b.id}
@@ -379,14 +416,14 @@ export default function AdminPickupDeliveryPage() {
                               setRejectionBooking(b);
                               setSelectedReason(
                                 b.distanceKm > 20
-                                  ? REJECTION_REASONS[0]
-                                  : REJECTION_REASONS[1]
+                                  ? REJECTION_REASONS[2]
+                                  : REJECTION_REASONS[0]
                               );
                             }}
                             className="w-full py-2 px-3 rounded-xl border border-red-200 bg-red-50 hover:bg-red-100 active:bg-red-200 text-red-700 font-bold text-xs flex items-center justify-center gap-1.5 transition-all shadow-xs"
                           >
                             <X className="w-3.5 h-3.5" />
-                            <span>Reject Pickup / Require Shop Visit</span>
+                            <span>Reject / Cancel Pickup</span>
                           </button>
                         )}
 

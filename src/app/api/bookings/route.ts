@@ -188,7 +188,7 @@ export async function POST(req: Request) {
       // Generate unique booking number
       const bookingNumber = generateBookingNumber();
 
-      // Create service booking (Status: PENDING_PAYMENT until pickup fee is paid)
+      // Create service booking (Status: PICKUP_REQUESTED until admin calls customer to accept/reject)
       const newBooking = await tx.serviceBooking.create({
         data: {
           bookingNumber,
@@ -199,7 +199,7 @@ export async function POST(req: Request) {
           model,
           problemCategory: problemCategory || "General Problem",
           problemDescription: problemDescription || "No specific details provided",
-          status: "PENDING_PAYMENT",
+          status: "PICKUP_REQUESTED",
           distanceKm: distanceCheck.distanceKm,
           pickupFee,
           pickupFeePaid: false,
@@ -207,14 +207,34 @@ export async function POST(req: Request) {
         },
       });
 
+      // Create PickupRequest immediately so admin sees it in Pickup Queue
+      await tx.pickupRequest.create({
+        data: {
+          bookingId: newBooking.id,
+          status: "PENDING",
+          notes: `Pickup requested by ${customerName.trim()} (+91 ${cleanedPhone}). Awaiting admin call & confirmation.`,
+        },
+      });
+
       // Status history entry
       await tx.serviceStatusHistory.create({
         data: {
           bookingId: newBooking.id,
-          status: "PENDING_PAYMENT",
-          title: "Service Request Created",
-          comment: `Booking registered for mobile +91 ${cleanedPhone}. Distance: ${distanceCheck.distanceKm} KM. Mandatory pickup fee ₹${pickupFee} pending.`,
+          status: "PICKUP_REQUESTED",
+          title: "Pickup Request Submitted",
+          comment: `Pickup request received for +91 ${cleanedPhone} (${distanceCheck.distanceKm} KM). Awaiting admin call to confirm and accept or reject pickup.`,
           changedBy: "CUSTOMER",
+        },
+      });
+
+      // Customer notification
+      await tx.notification.create({
+        data: {
+          customerId: customer.id,
+          title: "Pickup Request Submitted",
+          message: `Your pickup request (${bookingNumber}) for ${brand} ${model} was sent to Mustafa Mobiles. Admin will call +91 ${cleanedPhone} shortly to confirm.`,
+          type: "BOOKING_UPDATE",
+          payload: { bookingId: newBooking.id, bookingNumber },
         },
       });
 
@@ -236,24 +256,6 @@ export async function POST(req: Request) {
       return newBooking;
     });
 
-    // 4. Create mandatory pickup fee payment order
-    const paymentOrder = await createPaymentOrder({
-      amount: pickupFee,
-      receipt: booking.bookingNumber,
-      paymentType: PaymentType.PICKUP_FEE,
-      bookingId: booking.id,
-      customerUpiId: defaultUpiId,
-      notes: {
-        bookingNumber: booking.bookingNumber,
-        customerName,
-        phone: cleanedPhone,
-        customerPhone: cleanedPhone,
-        customerUpiId: defaultUpiId,
-        brand,
-        model,
-      },
-    });
-
     return NextResponse.json({
       success: true,
       booking: {
@@ -264,7 +266,6 @@ export async function POST(req: Request) {
         pickupFee,
         customerUpiId: defaultUpiId,
       },
-      paymentOrder,
     });
   } catch (error: any) {
     console.error("Create booking error:", error);

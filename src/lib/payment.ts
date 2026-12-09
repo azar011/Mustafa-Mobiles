@@ -177,13 +177,23 @@ export async function verifyPaymentSignature(params: {
     },
   });
 
-  // If this payment is for a service booking pickup fee, update the booking status to PAYMENT_COMPLETED
+  // If this payment is for a service booking pickup fee, mark pickupFeePaid and preserve accepted/later stages
   if (updatedPayment.bookingId && updatedPayment.paymentType === PaymentType.PICKUP_FEE) {
+    const currentBooking = await prisma.serviceBooking.findUnique({
+      where: { id: updatedPayment.bookingId },
+      select: { status: true },
+    });
+
+    const nextStatus =
+      currentBooking?.status === "PENDING_PAYMENT"
+        ? "PAYMENT_COMPLETED"
+        : currentBooking?.status || "PICKUP_REQUESTED";
+
     await prisma.serviceBooking.update({
       where: { id: updatedPayment.bookingId },
       data: {
         pickupFeePaid: true,
-        status: "PAYMENT_COMPLETED",
+        status: nextStatus,
         customerUpiId: finalCustomerUpi,
       },
     });
@@ -192,9 +202,9 @@ export async function verifyPaymentSignature(params: {
     await prisma.serviceStatusHistory.create({
       data: {
         bookingId: updatedPayment.bookingId,
-        status: "PAYMENT_COMPLETED",
+        status: nextStatus,
         title: "Pickup Fee Paid Successfully",
-        comment: `₹${updatedPayment.amount} received via ${updatedPayment.method || "UPI"}${finalCustomerUpi ? ` from UPI ID ${finalCustomerUpi}` : ""}. Transaction ID: ${gatewayPaymentId}. Ready for pickup assignment.`,
+        comment: `₹${updatedPayment.amount} received via ${updatedPayment.method || "UPI"}${finalCustomerUpi ? ` from UPI ID ${finalCustomerUpi}` : ""}. Transaction ID: ${gatewayPaymentId}.`,
         changedBy: "SYSTEM_PAYMENT_GATEWAY",
       },
     });
@@ -208,7 +218,7 @@ export async function verifyPaymentSignature(params: {
         data: {
           bookingId: updatedPayment.bookingId,
           status: "PENDING",
-          notes: "Pickup fee verified. Awaiting agent assignment.",
+          notes: "Pickup fee verified. Awaiting admin confirmation.",
         },
       });
     }

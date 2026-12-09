@@ -50,8 +50,8 @@ export default function TrackPage() {
 
 // 11 Timeline Stages as specified
 const TIMELINE_STAGES = [
-  { key: "BOOKING_CONFIRMED", label: "Booking Confirmed", icon: CheckCircle2 },
-  { key: "PICKUP_SCHEDULED", label: "Pickup Scheduled", icon: Clock },
+  { key: "BOOKING_CONFIRMED", label: "Pickup Requested", icon: Phone },
+  { key: "PICKUP_SCHEDULED", label: "Pickup Accepted", icon: CheckCircle2 },
   { key: "DEVICE_COLLECTED", label: "Device Collected", icon: Truck },
   { key: "RECEIVED_AT_SHOP", label: "Received at Shop", icon: MapPin },
   { key: "INSPECTION_COMPLETED", label: "Inspection Completed", icon: ShieldCheck },
@@ -64,8 +64,8 @@ const TIMELINE_STAGES = [
 ];
 
 const STAGE_DESCRIPTIONS: Record<number, string> = {
-  0: "Service booking confirmed. Doorstep pickup coordination will begin.",
-  1: "Doorstep device collection scheduled with technician.",
+  0: "Pickup request received! Admin will call you shortly to confirm your device issue and accept or reject the pickup.",
+  1: "Admin called and accepted your pickup! Doorstep device collection is now scheduled.",
   2: "Device collected from your doorstep and in transit to shop.",
   3: "Device safely received at Mustafa Mobile workshop desk.",
   4: "Certified diagnostics completed by technician. Preparing estimate.",
@@ -193,6 +193,31 @@ function TrackContent() {
       handleTrack(initBooking || initOrder, initPhone);
     }
   }, [initBooking, initOrder, initPhone]);
+
+  // Auto-refresh active booking status so admin Accept/Reject reflects automatically
+  useEffect(() => {
+    if (!bookingData?.bookingNumber || !phone) return;
+    if (["DELIVERED", "CANCELLED"].includes(bookingData.status)) return;
+
+    const refreshBooking = async () => {
+      try {
+        const res = await fetch(
+          `/api/bookings/track?bookingNumber=${encodeURIComponent(bookingData.bookingNumber)}&phone=${encodeURIComponent(phone.trim())}`
+        );
+        const data = await res.json();
+        if (res.ok && data.booking) {
+          setBookingData(data.booking);
+        }
+      } catch {}
+    };
+
+    const interval = setInterval(refreshBooking, 12000);
+    window.addEventListener("focus", refreshBooking);
+    return () => {
+      clearInterval(interval);
+      window.removeEventListener("focus", refreshBooking);
+    };
+  }, [bookingData?.bookingNumber, bookingData?.status, phone]);
 
   // Customer quotation approval/rejection
   const handleQuotationDecision = async (approved: boolean) => {
@@ -331,9 +356,19 @@ function TrackContent() {
                 <span className={`px-3.5 py-1.5 rounded-xl font-bold text-xs uppercase tracking-wide border ${
                   bookingData.status === "CANCELLED"
                     ? "bg-red-50 text-red-700 border-red-200"
+                    : bookingData.status === "PICKUP_REQUESTED"
+                    ? "bg-amber-50 text-amber-800 border-amber-200"
+                    : bookingData.status === "PICKUP_ASSIGNED"
+                    ? "bg-emerald-50 text-emerald-700 border-emerald-200"
                     : "bg-[#eff4ff] text-[#155EEF] border-[#d1e0ff]"
                 }`}>
-                  {bookingData.status === "CANCELLED" ? "REJECTED / CANCELLED" : bookingData.status.replace(/_/g, " ")}
+                  {bookingData.status === "CANCELLED"
+                    ? "PICKUP REJECTED / CANCELLED"
+                    : bookingData.status === "PICKUP_REQUESTED"
+                    ? "AWAITING ADMIN CALL"
+                    : bookingData.status === "PICKUP_ASSIGNED"
+                    ? "PICKUP ACCEPTED ✓"
+                    : bookingData.status.replace(/_/g, " ")}
                 </span>
                 <button
                   type="button"
@@ -345,6 +380,51 @@ function TrackContent() {
                 </button>
               </div>
             </div>
+
+            {/* AWAITING ADMIN CALL / PICKUP ACCEPTED DECISION BANNERS */}
+            {bookingData.status === "PICKUP_REQUESTED" && (
+              <div className="p-5 bg-amber-50/90 border-2 border-amber-200 rounded-2xl flex items-start gap-3.5">
+                <div className="w-10 h-10 rounded-2xl bg-amber-500 text-white flex items-center justify-center shrink-0 shadow-xs">
+                  <Phone className="w-5 h-5" />
+                </div>
+                <div className="space-y-1">
+                  <h3 className="font-black text-amber-950 text-sm sm:text-base">
+                    Awaiting Admin Confirmation Call
+                  </h3>
+                  <p className="text-xs text-amber-900 leading-relaxed">
+                    Mustafa Mobiles has received your pickup request. Our admin will call <strong>+91 {bookingData.customer?.phone}</strong> to confirm your device details and either <strong>Accept</strong> or <strong>Reject</strong> the pickup.
+                  </p>
+                </div>
+              </div>
+            )}
+
+            {bookingData.status === "PICKUP_ASSIGNED" && (
+              <div className="p-5 bg-emerald-50/90 border-2 border-emerald-200 rounded-2xl flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                <div className="flex items-start gap-3.5">
+                  <div className="w-10 h-10 rounded-2xl bg-emerald-600 text-white flex items-center justify-center shrink-0 shadow-xs">
+                    <CheckCircle2 className="w-5 h-5" />
+                  </div>
+                  <div className="space-y-1">
+                    <h3 className="font-black text-emerald-950 text-sm sm:text-base">
+                      Pickup Accepted & Scheduled ✓
+                    </h3>
+                    <p className="text-xs text-emerald-900 leading-relaxed">
+                      Admin confirmed and accepted your pickup! Our technician is scheduled to collect your {bookingData.brand} {bookingData.model}.
+                    </p>
+                  </div>
+                </div>
+                {!bookingData.pickupFeePaid && (
+                  <button
+                    type="button"
+                    onClick={() => handleInitiatePayment("PICKUP_FEE")}
+                    disabled={generatingPayment}
+                    className="px-4 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs shrink-0 shadow-xs"
+                  >
+                    Pay Pickup Fee ({formatINR(bookingData.pickupFee)})
+                  </button>
+                )}
+              </div>
+            )}
 
             {/* REJECTED / CANCELLED ALERT CARD */}
             {bookingData.status === "CANCELLED" ? (

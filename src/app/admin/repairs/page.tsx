@@ -478,115 +478,134 @@ export default function AdminRepairsPage() {
 
       {/* ================= QUOTATION BUILDER MODAL ================= */}
       {quotationModalOpen && currentBooking && (
-        <div className="fixed inset-0 z-50 bg-black/60 backdrop-blur-xs flex items-center justify-center p-0 sm:p-4 overflow-y-auto">
-          <div className="bg-white border-0 sm:border sm:border-slate-200 rounded-none sm:rounded-3xl w-full h-full sm:h-auto max-w-2xl shadow-2xl overflow-y-auto flex flex-col space-y-4 p-4 sm:p-6">
-            <div className="flex items-center justify-between border-b border-slate-100 pb-3">
-              <div>
-                <h3 className="text-base font-black text-[#101828]">
-                  Repair Estimate Quotation: #{currentBooking.bookingNumber}
+        <div className="fixed inset-0 z-[60] bg-black/60 backdrop-blur-xs flex items-end sm:items-center justify-center p-0 sm:p-4">
+          <div className="bg-white border-0 sm:border sm:border-slate-200 rounded-none sm:rounded-3xl w-full h-[100dvh] sm:h-auto sm:max-h-[90vh] max-w-2xl shadow-2xl flex flex-col overflow-hidden">
+            {/* Sticky Modal Header */}
+            <div className="flex items-start justify-between gap-3 border-b border-slate-100 px-4 py-3.5 sm:px-6 sm:py-4 shrink-0 bg-white">
+              <div className="min-w-0">
+                <h3 className="text-sm sm:text-base font-black text-[#101828] leading-snug">
+                  Repair Estimate: #{currentBooking.bookingNumber}
                 </h3>
-                <p className="text-xs text-[#667085]">
-                  Device: {currentBooking.brand} {currentBooking.model} ({currentBooking.customer?.name})
+                <p className="text-xs text-[#667085] mt-0.5 truncate">
+                  {currentBooking.brand} {currentBooking.model} • {currentBooking.customer?.name}
                 </p>
               </div>
               <button
                 type="button"
                 onClick={() => setQuotationModalOpen(false)}
-                className="p-1 rounded-lg text-slate-400 hover:text-slate-600"
+                className="w-9 h-9 rounded-full bg-slate-100 hover:bg-slate-200 text-slate-600 flex items-center justify-center shrink-0 transition-colors"
+                aria-label="Close quotation modal"
               >
-                <X className="w-5 h-5" />
+                <X className="w-4 h-4" />
               </button>
             </div>
 
-            {/* Inspection Notes */}
-            <div>
-              <label className="block text-xs font-bold text-[#344054] mb-1">
-                Inspection & Diagnostic Notes:
-              </label>
-              <textarea
-                rows={2}
-                value={inspectionNotes}
-                onChange={(e) => setInspectionNotes(e.target.value)}
-                placeholder="e.g. Display glass cracked; digitizer intact; internal frame clean. Requires original AMOLED assembly."
-                className="w-full px-3.5 py-2 rounded-xl border border-slate-300 text-xs focus:outline-none focus:ring-2 focus:ring-[#155EEF] text-[#101828]"
-              />
-            </div>
-
-            {/* Itemized Breakdown Table */}
-            <div className="space-y-3">
-              <div className="flex items-center justify-between">
-                <span className="text-xs font-bold text-[#101828]">Itemized Parts & Labour Breakdown:</span>
-                <button
-                  type="button"
-                  onClick={handleAddItem}
-                  className="inline-flex items-center gap-1 text-xs font-bold text-[#155EEF] hover:underline"
-                >
-                  <Plus className="w-3.5 h-3.5" />
-                  <span>Add Line Item</span>
-                </button>
+            {/* Scrollable Body */}
+            <div className="flex-1 overflow-y-auto px-4 py-4 sm:px-6 space-y-4">
+              {/* Inspection Notes */}
+              <div>
+                <label className="block text-xs font-bold text-[#344054] mb-1.5">
+                  Inspection &amp; Diagnostic Notes
+                </label>
+                <textarea
+                  rows={3}
+                  value={inspectionNotes}
+                  onChange={(e) => setInspectionNotes(e.target.value)}
+                  placeholder="e.g. Display glass cracked; digitizer intact; internal frame clean. Requires original AMOLED assembly."
+                  className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm sm:text-xs focus:outline-none focus:ring-2 focus:ring-[#155EEF] text-[#101828] resize-none"
+                />
               </div>
 
-              <div className="space-y-2 max-h-56 overflow-y-auto pr-1">
-                {quotationItems.map((item, idx) => (
-                  <div key={idx} className="flex items-center gap-2 bg-[#f8fafc] p-2.5 rounded-xl border border-slate-200 text-xs">
-                    <select
-                      value={item.itemType}
-                      onChange={(e) => handleItemChange(idx, "itemType", e.target.value)}
-                      className="px-2 py-1.5 rounded-lg border border-slate-300 bg-white text-[11px] font-semibold"
+              {/* Itemized Breakdown */}
+              <div className="space-y-3">
+                <div className="flex items-center justify-between gap-2">
+                  <span className="text-xs font-bold text-[#101828]">
+                    Parts &amp; Labour Breakdown
+                  </span>
+                  <button
+                    type="button"
+                    onClick={handleAddItem}
+                    className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-[#eff4ff] text-xs font-bold text-[#155EEF] hover:bg-[#d1e0ff] transition-colors shrink-0"
+                  >
+                    <Plus className="w-3.5 h-3.5" />
+                    <span>Add Item</span>
+                  </button>
+                </div>
+
+                <div className="space-y-2.5 sm:max-h-64 sm:overflow-y-auto sm:pr-1">
+                  {quotationItems.map((item, idx) => (
+                    <div
+                      key={idx}
+                      className="flex flex-col sm:flex-row sm:items-center gap-2.5 bg-[#f8fafc] p-3 rounded-2xl sm:rounded-xl border border-slate-200"
                     >
-                      <option value="PART">Spare Part</option>
-                      <option value="LABOUR">Labour</option>
-                      <option value="OTHER">Other</option>
-                    </select>
+                      {/* Row 1 on mobile: Type select + Delete button */}
+                      <div className="flex items-center justify-between gap-2 sm:contents">
+                        <select
+                          value={item.itemType}
+                          onChange={(e) => handleItemChange(idx, "itemType", e.target.value)}
+                          className="flex-1 sm:flex-none sm:w-32 px-3 py-2 sm:py-1.5 rounded-lg border border-slate-300 bg-white text-sm sm:text-xs font-semibold text-[#101828] focus:outline-none focus:ring-2 focus:ring-[#155EEF]"
+                        >
+                          <option value="PART">Spare Part</option>
+                          <option value="LABOUR">Labour</option>
+                          <option value="OTHER">Other</option>
+                        </select>
 
-                    <input
-                      type="text"
-                      placeholder="Description (e.g. Display Replacement)"
-                      value={item.description}
-                      onChange={(e) => handleItemChange(idx, "description", e.target.value)}
-                      className="flex-1 px-3 py-1.5 rounded-lg border border-slate-300 bg-white text-xs focus:outline-none focus:ring-1 focus:ring-[#155EEF]"
-                    />
+                        {quotationItems.length > 1 && (
+                          <button
+                            type="button"
+                            onClick={() => handleRemoveItem(idx)}
+                            className="sm:order-last p-2 rounded-lg text-slate-500 hover:text-red-600 hover:bg-red-50 transition-colors shrink-0"
+                            aria-label="Remove line item"
+                          >
+                            <Trash2 className="w-4 h-4 sm:w-3.5 sm:h-3.5" />
+                          </button>
+                        )}
+                      </div>
 
-                    <div className="flex items-center gap-1 w-28">
-                      <span className="text-slate-400">₹</span>
-                      <input
-                        type="number"
-                        placeholder="Price"
-                        value={item.unitPrice}
-                        onChange={(e) => handleItemChange(idx, "unitPrice", Number(e.target.value))}
-                        className="w-full px-2 py-1.5 rounded-lg border border-slate-300 bg-white text-xs font-bold text-[#101828]"
-                      />
+                      {/* Row 2 on mobile: Description + Price */}
+                      <div className="flex flex-col sm:flex-row gap-2 sm:flex-1 min-w-0">
+                        <input
+                          type="text"
+                          placeholder="Description (e.g. Display Replacement)"
+                          value={item.description}
+                          onChange={(e) => handleItemChange(idx, "description", e.target.value)}
+                          className="w-full sm:flex-1 min-w-0 px-3 py-2 sm:py-1.5 rounded-lg border border-slate-300 bg-white text-sm sm:text-xs text-[#101828] focus:outline-none focus:ring-2 focus:ring-[#155EEF]"
+                        />
+
+                        <div className="flex items-center gap-1.5 w-full sm:w-32 px-3 py-2 sm:py-1.5 rounded-lg border border-slate-300 bg-white focus-within:ring-2 focus-within:ring-[#155EEF]">
+                          <span className="text-slate-500 font-bold text-sm sm:text-xs shrink-0">₹</span>
+                          <input
+                            type="number"
+                            min={0}
+                            inputMode="numeric"
+                            placeholder="0"
+                            value={item.unitPrice}
+                            onChange={(e) => handleItemChange(idx, "unitPrice", Number(e.target.value))}
+                            className="w-full min-w-0 bg-transparent text-sm sm:text-xs font-bold text-[#101828] focus:outline-none"
+                          />
+                        </div>
+                      </div>
                     </div>
+                  ))}
+                </div>
 
-                    {quotationItems.length > 1 && (
-                      <button
-                        type="button"
-                        onClick={() => handleRemoveItem(idx)}
-                        className="p-1.5 text-slate-400 hover:text-red-600"
-                      >
-                        <Trash2 className="w-3.5 h-3.5" />
-                      </button>
-                    )}
-                  </div>
-                ))}
-              </div>
-
-              {/* Total Calculation Display */}
-              <div className="p-4 bg-[#eff4ff] border border-[#d1e0ff] rounded-2xl flex items-center justify-between text-xs font-bold">
-                <span className="text-[#344054]">Total Quotation Amount:</span>
-                <span className="text-xl font-black text-[#155EEF]">
-                  {formatINR(calculateSubtotal())}
-                </span>
+                {/* Total Calculation Display */}
+                <div className="p-4 bg-[#eff4ff] border border-[#d1e0ff] rounded-2xl flex items-center justify-between gap-2">
+                  <span className="text-xs font-bold text-[#344054]">Total Quotation:</span>
+                  <span className="text-lg sm:text-xl font-black text-[#155EEF]">
+                    {formatINR(calculateSubtotal())}
+                  </span>
+                </div>
               </div>
             </div>
 
-            {/* Buttons: Save Draft & Send to Customer */}
-            <div className="flex items-center justify-end gap-3 pt-3 border-t border-slate-100">
+            {/* Sticky Footer Buttons */}
+            <div className="grid grid-cols-2 sm:flex sm:items-center sm:justify-end gap-2.5 px-4 py-3.5 sm:px-6 sm:py-4 border-t border-slate-100 bg-white shrink-0 pb-[max(0.875rem,env(safe-area-inset-bottom))]">
               <button
                 type="button"
                 disabled={savingQuotation}
                 onClick={() => handleSaveQuotation(false)}
-                className="px-4 py-2.5 rounded-xl border border-slate-300 hover:bg-slate-50 text-[#344054] font-bold text-xs"
+                className="w-full sm:w-auto px-4 py-3 sm:py-2.5 rounded-xl border border-slate-300 hover:bg-slate-50 text-[#344054] font-bold text-xs text-center"
               >
                 Save Draft
               </button>
@@ -595,7 +614,7 @@ export default function AdminRepairsPage() {
                 type="button"
                 disabled={savingQuotation}
                 onClick={() => handleSaveQuotation(true)}
-                className="px-6 py-2.5 rounded-xl bg-[#155EEF] hover:bg-[#0040C1] text-white font-bold text-xs shadow-sm flex items-center gap-2 active:scale-95 disabled:opacity-50"
+                className="w-full sm:w-auto px-5 sm:px-6 py-3 sm:py-2.5 rounded-xl bg-[#155EEF] hover:bg-[#0040C1] text-white font-bold text-xs shadow-sm flex items-center justify-center gap-2 active:scale-95 disabled:opacity-50"
               >
                 {savingQuotation ? (
                   <>
