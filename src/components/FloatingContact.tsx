@@ -11,6 +11,10 @@ import {
   Wrench,
   LogIn,
   ChevronRight,
+  Clock,
+  Truck,
+  FileText,
+  Sparkles,
 } from "lucide-react";
 import {
   DEFAULT_WHATSAPP_NUMBER,
@@ -21,18 +25,22 @@ const QUICK_TOPICS = [
   {
     label: "Repair Status",
     message: "What is the current status of my repair?",
+    icon: Clock,
   },
   {
     label: "Pickup / Delivery",
     message: "When will pickup or delivery arrive?",
+    icon: Truck,
   },
   {
     label: "Quotation / Price",
     message: "I have a question about repair quotation / pricing.",
+    icon: FileText,
   },
   {
     label: "New Service",
     message: "I need help with a new mobile repair / service inquiry.",
+    icon: Sparkles,
   },
 ];
 
@@ -74,7 +82,20 @@ export function FloatingContact() {
       if (e.key === "Escape") setIsOpen(false);
     };
     window.addEventListener("keydown", onKeyDown);
-    return () => window.removeEventListener("keydown", onKeyDown);
+
+    // Lock background scroll on mobile/tablet while bottom sheet is open
+    const isMobileViewport = window.innerWidth < 1024;
+    const prevOverflow = document.body.style.overflow;
+    if (isMobileViewport) {
+      document.body.style.overflow = "hidden";
+    }
+
+    return () => {
+      window.removeEventListener("keydown", onKeyDown);
+      if (isMobileViewport) {
+        document.body.style.overflow = prevOverflow;
+      }
+    };
   }, [isOpen]);
 
   if (pathname?.startsWith("/admin")) return null;
@@ -100,29 +121,29 @@ export function FloatingContact() {
 
   return (
     <>
-      {/* Backdrop: dark overlay on mobile bottom-sheet, transparent click-away on desktop */}
+      {/* Backdrop: sits above MobileBottomNav (z-50) at z-[60] */}
       {isOpen && (
         <div
           onClick={() => setIsOpen(false)}
-          className="fixed inset-0 z-50 bg-slate-950/50 backdrop-blur-[2px] sm:bg-transparent sm:backdrop-blur-none"
+          className="fixed inset-0 z-[60] bg-slate-950/55 backdrop-blur-[2px] lg:bg-transparent lg:backdrop-blur-none"
           aria-hidden="true"
         />
       )}
 
-      {/* Support Drawer (Mobile Bottom Sheet / Desktop Floating Card) */}
+      {/* Support Drawer: Full-width mobile/tablet bottom sheet (z-[60]), desktop floating card */}
       {isOpen && (
         <div
           role="dialog"
           aria-label="WhatsApp Support"
-          className="fixed inset-x-0 bottom-0 sm:inset-x-auto sm:bottom-22 sm:right-6 z-50 w-full sm:w-[376px] max-h-[88dvh] sm:max-h-[80vh] bg-white rounded-t-3xl sm:rounded-3xl shadow-2xl border border-slate-200/90 flex flex-col overflow-hidden animate-in fade-in slide-in-from-bottom-4 duration-200 font-sans"
+          className="fixed inset-x-0 bottom-0 lg:inset-x-auto lg:bottom-22 lg:right-6 z-[60] w-full lg:w-[380px] max-h-[88dvh] lg:max-h-[80vh] bg-white rounded-t-3xl lg:rounded-3xl shadow-2xl border border-slate-200/90 flex flex-col overflow-hidden animate-in fade-in slide-in-from-bottom-4 duration-200 font-sans"
         >
           {/* Mobile Drag Handle */}
-          <div className="sm:hidden bg-[#101828] pt-2.5 pb-0.5 flex justify-center">
-            <span className="w-10 h-1 rounded-full bg-slate-600" />
+          <div className="lg:hidden bg-[#101828] pt-2.5 pb-1 flex justify-center shrink-0">
+            <span className="w-11 h-1 rounded-full bg-slate-600" />
           </div>
 
           {/* Sleek Branded Header */}
-          <div className="px-4 py-3.5 sm:px-5 sm:py-4 bg-[#101828] text-white flex items-center justify-between shrink-0">
+          <div className="px-4 py-3.5 lg:px-5 lg:py-4 bg-[#101828] text-white flex items-center justify-between shrink-0">
             <div className="flex items-center gap-3">
               <div className="relative w-10 h-10 rounded-2xl bg-[#25D366] text-white flex items-center justify-center shadow-md shadow-emerald-500/20 shrink-0">
                 <MessageCircle className="w-5 h-5 fill-current" />
@@ -133,14 +154,14 @@ export function FloatingContact() {
                   WhatsApp Support
                 </h4>
                 <p className="text-[11px] text-slate-300 mt-0.5">
-                  Mustafa Mobiles • Fast replies
+                  Mustafa Mobiles • Instant reply
                 </p>
               </div>
             </div>
             <button
               type="button"
               onClick={() => setIsOpen(false)}
-              className="w-8 h-8 rounded-full bg-white/10 hover:bg-white/20 text-slate-300 hover:text-white flex items-center justify-center transition-colors"
+              className="w-9 h-9 rounded-full bg-white/10 hover:bg-white/20 text-slate-200 hover:text-white flex items-center justify-center transition-colors"
               aria-label="Close WhatsApp support"
             >
               <X className="w-4 h-4" />
@@ -148,42 +169,42 @@ export function FloatingContact() {
           </div>
 
           {/* Scrollable Content */}
-          <div className="p-4 sm:p-5 space-y-3.5 bg-[#f8fafc] overflow-y-auto overscroll-contain flex-1 text-xs">
+          <div className="p-4 lg:p-5 space-y-3.5 bg-[#f8fafc] overflow-y-auto overscroll-contain flex-1 text-xs">
             {/* Customer Status */}
             {customer ? (
-              <div className="flex items-center justify-between gap-2 px-3 py-2.5 rounded-2xl bg-white border border-emerald-200 shadow-2xs">
-                <div className="flex items-center gap-2 min-w-0">
-                  <div className="w-7 h-7 rounded-full bg-emerald-100 text-emerald-700 flex items-center justify-center shrink-0">
-                    <UserCheck className="w-3.5 h-3.5" />
+              <div className="flex items-center justify-between gap-2 px-3.5 py-2.5 rounded-2xl bg-white border border-emerald-200 shadow-2xs">
+                <div className="flex items-center gap-2.5 min-w-0">
+                  <div className="w-8 h-8 rounded-full bg-emerald-100 text-emerald-700 flex items-center justify-center shrink-0">
+                    <UserCheck className="w-4 h-4" />
                   </div>
                   <div className="min-w-0">
                     <p className="font-bold text-xs text-[#101828] truncate">
                       {customer.name}
                     </p>
-                    <p className="font-mono text-[10px] text-emerald-700">
+                    <p className="font-mono text-[11px] text-emerald-700">
                       +91 {customer.phone}
                     </p>
                   </div>
                 </div>
-                <span className="text-[10px] font-bold text-emerald-700 bg-emerald-50 px-2 py-0.5 rounded-full shrink-0">
-                  Logged in
+                <span className="text-[10px] font-bold text-emerald-700 bg-emerald-50 px-2.5 py-1 rounded-full shrink-0">
+                  Verified
                 </span>
               </div>
             ) : (
               <Link
                 href="/account"
                 onClick={() => setIsOpen(false)}
-                className="flex items-center justify-between gap-2 px-3.5 py-2.5 rounded-2xl bg-white border border-slate-200 hover:border-[#155EEF]/40 transition-colors group"
+                className="flex items-center justify-between gap-2 px-3.5 py-3 rounded-2xl bg-white border border-slate-200 hover:border-[#155EEF]/40 transition-colors group"
               >
                 <div className="flex items-center gap-2.5 min-w-0">
-                  <div className="w-7 h-7 rounded-full bg-slate-100 text-[#101828] flex items-center justify-center shrink-0">
-                    <LogIn className="w-3.5 h-3.5" />
+                  <div className="w-8 h-8 rounded-full bg-slate-100 text-[#101828] flex items-center justify-center shrink-0">
+                    <LogIn className="w-4 h-4" />
                   </div>
                   <div className="min-w-0">
-                    <p className="font-bold text-[11px] text-[#101828]">
+                    <p className="font-bold text-xs text-[#101828]">
                       Have a service booking?
                     </p>
-                    <p className="text-[10px] text-slate-500">
+                    <p className="text-[11px] text-slate-500">
                       Sign in to attach booking details
                     </p>
                   </div>
@@ -202,7 +223,7 @@ export function FloatingContact() {
                 <select
                   value={selectedRef}
                   onChange={(e) => setSelectedRef(e.target.value)}
-                  className="w-full px-3 py-2.5 rounded-xl border border-slate-200 bg-white text-xs text-[#101828] font-medium focus:outline-none focus:ring-2 focus:ring-emerald-500"
+                  className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 bg-white text-sm lg:text-xs text-[#101828] font-medium focus:outline-none focus:ring-2 focus:ring-emerald-500"
                 >
                   <option value="GENERAL">General / New Service Question</option>
                   {bookings.map((b) => (
@@ -220,25 +241,31 @@ export function FloatingContact() {
             )}
 
             {/* Quick Service Topics Grid */}
-            <div className="space-y-1.5">
+            <div className="space-y-2">
               <p className="text-[11px] font-bold text-slate-600">
-                Quick topics
+                Choose a quick topic
               </p>
-              <div className="grid grid-cols-2 gap-1.5">
+              <div className="grid grid-cols-2 gap-2">
                 {QUICK_TOPICS.map((topic) => {
+                  const Icon = topic.icon;
                   const isActive = question === topic.message;
                   return (
                     <button
                       key={topic.label}
                       type="button"
                       onClick={() => setQuestion(topic.message)}
-                      className={`px-3 py-2 rounded-xl border text-[11px] font-semibold text-left transition-all ${
+                      className={`px-3 py-2.5 rounded-xl border text-[11px] font-semibold text-left flex items-center gap-2 transition-all active:scale-[0.98] ${
                         isActive
                           ? "bg-emerald-600 text-white border-emerald-600 shadow-xs"
                           : "bg-white border-slate-200 text-slate-700 hover:border-emerald-300 hover:bg-emerald-50/60"
                       }`}
                     >
-                      {topic.label}
+                      <Icon
+                        className={`w-3.5 h-3.5 shrink-0 ${
+                          isActive ? "text-emerald-100" : "text-emerald-600"
+                        }`}
+                      />
+                      <span className="truncate">{topic.label}</span>
                     </button>
                   );
                 })}
@@ -247,15 +274,26 @@ export function FloatingContact() {
 
             {/* Message Input */}
             <div className="space-y-1.5">
-              <label className="text-[11px] font-bold text-slate-600 block">
-                Your question
-              </label>
+              <div className="flex items-center justify-between">
+                <label className="text-[11px] font-bold text-slate-600">
+                  Your message
+                </label>
+                {question && (
+                  <button
+                    type="button"
+                    onClick={() => setQuestion("")}
+                    className="text-[11px] font-semibold text-slate-400 hover:text-slate-600"
+                  >
+                    Clear
+                  </button>
+                )}
+              </div>
               <textarea
                 rows={3}
                 value={question}
                 onChange={(e) => setQuestion(e.target.value)}
                 placeholder="Ask about repair status, pickup, pricing, or orders..."
-                className="w-full px-3.5 py-2.5 rounded-2xl border border-slate-200 bg-white text-sm sm:text-xs text-[#101828] focus:outline-none focus:ring-2 focus:ring-emerald-500 resize-none"
+                className="w-full px-3.5 py-2.5 rounded-2xl border border-slate-200 bg-white text-sm lg:text-xs text-[#101828] focus:outline-none focus:ring-2 focus:ring-emerald-500 resize-none"
               />
             </div>
           </div>
@@ -267,32 +305,32 @@ export function FloatingContact() {
               target="_blank"
               rel="noopener noreferrer"
               onClick={() => setIsOpen(false)}
-              className="w-full py-3 px-4 rounded-2xl bg-[#16A34A] hover:bg-[#15803D] text-white font-bold text-xs sm:text-sm flex items-center justify-center gap-2 shadow-lg shadow-emerald-600/20 transition-all active:scale-[0.98]"
+              className="w-full py-3.5 lg:py-3 px-4 rounded-2xl bg-[#16A34A] hover:bg-[#15803D] text-white font-bold text-sm lg:text-xs flex items-center justify-center gap-2 shadow-lg shadow-emerald-600/20 transition-all active:scale-[0.98]"
             >
               <MessageCircle className="w-4 h-4 fill-current" />
-              <span>Continue on WhatsApp</span>
+              <span>Chat on WhatsApp</span>
               <ExternalLink className="w-3.5 h-3.5 opacity-90" />
             </a>
           </div>
         </div>
       )}
 
-      {/* Floating Launcher: Compact circular FAB on mobile, sleek dark-navy pill on desktop */}
+      {/* Floating Launcher: Clears MobileBottomNav + elevated Account icon on < lg */}
       <button
         type="button"
         onClick={() => setIsOpen((prev) => !prev)}
-        className="fixed bottom-[76px] right-4 sm:bottom-6 sm:right-6 z-40 flex items-center justify-center sm:gap-2.5 w-12 h-12 sm:w-auto sm:h-auto sm:pl-2 sm:pr-4 sm:py-2 rounded-full bg-[#25D366] sm:bg-[#101828] hover:bg-[#1EB958] sm:hover:bg-slate-900 text-white shadow-lg shadow-emerald-600/30 sm:shadow-slate-900/25 border border-emerald-400/40 sm:border-slate-700/80 transition-all duration-200 hover:scale-105 active:scale-95"
+        className="fixed bottom-[calc(5.75rem+env(safe-area-inset-bottom,0px))] right-4 lg:bottom-6 lg:right-6 z-40 flex items-center justify-center lg:gap-2.5 w-12 h-12 lg:w-auto lg:h-auto lg:pl-2 lg:pr-4 lg:py-2 rounded-full bg-[#25D366] lg:bg-[#101828] hover:bg-[#1EB958] lg:hover:bg-slate-900 text-white shadow-xl shadow-emerald-600/30 lg:shadow-slate-900/25 ring-2 ring-white lg:ring-0 lg:border lg:border-slate-700/80 transition-all duration-200 hover:scale-105 active:scale-95"
         aria-label="WhatsApp Support"
         title="WhatsApp Support"
       >
-        <span className="sm:w-8 sm:h-8 rounded-full sm:bg-[#25D366] flex items-center justify-center shrink-0">
+        <span className="lg:w-8 lg:h-8 rounded-full lg:bg-[#25D366] flex items-center justify-center shrink-0">
           {isOpen ? (
-            <X className="w-5 h-5 sm:w-4 sm:h-4" />
+            <X className="w-5 h-5 lg:w-4 lg:h-4" />
           ) : (
-            <MessageCircle className="w-6 h-6 sm:w-4 sm:h-4 fill-current" />
+            <MessageCircle className="w-6 h-6 lg:w-4 lg:h-4 fill-current" />
           )}
         </span>
-        <span className="hidden sm:inline font-bold text-xs tracking-tight">
+        <span className="hidden lg:inline font-bold text-xs tracking-tight">
           WhatsApp
         </span>
       </button>
