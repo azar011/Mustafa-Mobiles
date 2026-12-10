@@ -69,6 +69,12 @@ export default function AccountPage() {
   const [editPhone, setEditPhone] = useState("");
   const [savingProfile, setSavingProfile] = useState(false);
 
+  // Order cancellation modal state
+  const [cancelOrderTarget, setCancelOrderTarget] = useState<any>(null);
+  const [cancelOrderReason, setCancelOrderReason] = useState("Changed my mind / ordered by mistake");
+  const [cancelOrderUpi, setCancelOrderUpi] = useState("");
+  const [cancellingOrder, setCancellingOrder] = useState(false);
+
   const fetchNotifications = async () => {
     if (!customer?.id) return;
     try {
@@ -229,6 +235,42 @@ export default function AccountPage() {
     await fetch("/api/auth/customer/logout", { method: "POST" });
     setCustomer(null);
     window.dispatchEvent(new Event("mm-auth-changed"));
+  };
+
+  const openCancelOrderModal = (order: any) => {
+    const pmt = (order.payments || []).find((p: any) => p.status === "SUCCESS");
+    const defaultUpi =
+      pmt?.customerUpiId || (customer?.phone ? `${customer.phone.replace(/\D/g, "")}@upi` : "");
+    setCancelOrderTarget(order);
+    setCancelOrderReason("Changed my mind / ordered by mistake");
+    setCancelOrderUpi(defaultUpi);
+  };
+
+  const handleConfirmCancelOrder = async () => {
+    if (!cancelOrderTarget) return;
+    setCancellingOrder(true);
+    try {
+      const res = await fetch(`/api/orders/${cancelOrderTarget.id}/cancel`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          reason: cancelOrderReason,
+          phone: customer?.phone,
+          customerUpiId: cancelOrderUpi.trim() || undefined,
+        }),
+      });
+      const data = await res.json();
+      if (!res.ok || !data.success) {
+        throw new Error(data.error || "Failed to cancel order.");
+      }
+      setCancelOrderTarget(null);
+      fetchCustomer(true);
+      fetchNotifications();
+    } catch (err: any) {
+      alert(err.message || "Could not cancel order.");
+    } finally {
+      setCancellingOrder(false);
+    }
   };
 
   if (loading) {
@@ -1016,65 +1058,138 @@ export default function AccountPage() {
               </div>
             ) : (
               <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                {productOrders.map((o: any) => (
-                  <div key={o.id} className="p-5 rounded-3xl border border-slate-200 bg-white shadow-xs space-y-3">
-                    <div className="flex items-center justify-between">
-                      <div>
-                        <span className="font-mono font-bold text-xs text-[#101828]">
-                          {o.orderNumber}
+                {productOrders.map((o: any) => {
+                  const isCancellable = [
+                    "PENDING_PAYMENT",
+                    "PAYMENT_COMPLETED",
+                    "ORDER_CONFIRMED",
+                    "PROCESSING",
+                    "PACKED",
+                    "READY_FOR_PICKUP",
+                  ].includes(o.status);
+                  const latestRefund = o.refunds?.[0] || o.payments?.flatMap((p: any) => p.refunds || [])?.[0];
+                  const paidPmt = (o.payments || []).find((p: any) => p.status === "SUCCESS" || p.status === "REFUNDED");
+
+                  return (
+                    <div key={o.id} className="p-5 rounded-3xl border border-slate-200 bg-white shadow-xs space-y-3">
+                      <div className="flex items-center justify-between gap-2">
+                        <div>
+                          <span className="font-mono font-bold text-xs text-[#101828]">
+                            {o.orderNumber}
+                          </span>
+                          <p className="text-[11px] text-[#667085] mt-0.5">
+                            Ordered on {formatDate(o.createdAt)}
+                          </p>
+                        </div>
+                        <span
+                          className={`px-3 py-1 rounded-full text-[10px] font-black uppercase tracking-wide border ${
+                            o.status === "PAYMENT_COMPLETED" || o.status === "REFUND_INITIATED"
+                              ? "bg-amber-50 text-amber-800 border-amber-200"
+                              : o.status === "CANCELLED"
+                              ? "bg-red-50 text-red-700 border-red-200"
+                              : o.status === "REFUNDED" || o.status === "DELIVERED" || o.status === "ORDER_CONFIRMED"
+                              ? "bg-emerald-50 text-emerald-800 border-emerald-200"
+                              : "bg-[#eff4ff] text-[#155EEF] border-[#d1e0ff]"
+                          }`}
+                        >
+                          {o.status === "PAYMENT_COMPLETED"
+                            ? "AWAITING ADMIN CALL"
+                            : o.status === "REFUND_INITIATED"
+                            ? "REFUND IN PROGRESS"
+                            : o.status.replace(/_/g, " ")}
                         </span>
-                        <p className="text-[11px] text-[#667085] mt-0.5">
-                          Ordered on {formatDate(o.createdAt)}
-                        </p>
                       </div>
-                      <span className="px-3 py-1 rounded-full text-[10px] font-black uppercase tracking-wide bg-emerald-50 text-emerald-800 border border-emerald-200">
-                        {o.status.replace(/_/g, " ")}
-                      </span>
-                    </div>
 
-                    <div className="p-3 bg-slate-50 rounded-xl border border-slate-100 space-y-1 text-xs">
-                      <div className="flex items-center justify-between">
-                        <span className="text-[#667085]">Order Items:</span>
-                        <span className="font-bold text-[#101828]">{o.items?.length || 1} Products</span>
+                      {o.status === "PAYMENT_COMPLETED" && (
+                        <div className="p-2.5 rounded-xl bg-amber-50 border border-amber-200 text-[11px] text-amber-950 font-medium flex items-start gap-2">
+                          <Phone className="w-3.5 h-3.5 text-amber-700 shrink-0 mt-0.5" />
+                          <span>
+                            Payment received. Admin will call <strong>+91 {customer.phone}</strong> shortly to confirm delivery before placing your order.
+                          </span>
+                        </div>
+                      )}
+
+                      {o.status === "REFUND_INITIATED" && (
+                        <div className="p-2.5 rounded-xl bg-blue-50 border border-blue-200 text-[11px] text-blue-950 font-medium space-y-0.5">
+                          <span className="font-bold block">Order Cancelled • Refund Initiated</span>
+                          <span>
+                            {formatINR(o.totalAmount)} will be returned to{" "}
+                            <strong className="font-mono">{latestRefund?.customerUpiId || paidPmt?.customerUpiId || `${customer.phone}@upi`}</strong> in 2–3 working days.
+                          </span>
+                        </div>
+                      )}
+
+                      {o.status === "REFUNDED" && (
+                        <div className="p-2.5 rounded-xl bg-emerald-50 border border-emerald-200 text-[11px] text-emerald-950 font-medium space-y-0.5">
+                          <span className="font-bold block">Refund Completed ✓</span>
+                          <span>
+                            {formatINR(latestRefund?.amount || o.totalAmount)} refunded to{" "}
+                            <strong className="font-mono">{latestRefund?.customerUpiId || `${customer.phone}@upi`}</strong>
+                            {latestRefund?.gatewayRefundId ? ` (Ref: ${latestRefund.gatewayRefundId})` : ""}.
+                          </span>
+                        </div>
+                      )}
+
+                      <div className="p-3 bg-slate-50 rounded-xl border border-slate-100 space-y-1 text-xs">
+                        <div className="flex items-center justify-between">
+                          <span className="text-[#667085]">Order Items:</span>
+                          <span className="font-bold text-[#101828]">{o.items?.length || 1} Products</span>
+                        </div>
+                        <div className="flex items-center justify-between">
+                          <span className="text-[#667085]">Delivery Charge:</span>
+                          <span className="font-bold text-[#101828]">
+                            {o.deliveryFee > 0 ? formatINR(o.deliveryFee) : "FREE"}
+                          </span>
+                        </div>
+                        <div className="flex items-center justify-between font-bold text-sm text-[#101828] pt-1 border-t border-slate-200">
+                          <span>Total Amount:</span>
+                          <span className="font-mono">{formatINR(o.totalAmount)}</span>
+                        </div>
                       </div>
-                      <div className="flex items-center justify-between font-bold text-sm text-[#101828] pt-1 border-t border-slate-200">
-                        <span>Total Amount:</span>
-                        <span className="font-mono">{formatINR(o.totalAmount)}</span>
+
+                      <div className="pt-2 border-t border-slate-100 flex flex-wrap items-center justify-between gap-2">
+                        <span className="text-[11px] text-[#667085]">
+                          {o.deliveryType === "STORE_PICKUP" ? "Store Pickup" : "Doorstep Delivery"}
+                        </span>
+
+                        <div className="flex flex-wrap items-center gap-2">
+                          {isCancellable && (
+                            <button
+                              type="button"
+                              onClick={() => openCancelOrderModal(o)}
+                              className="px-3 py-1.5 rounded-xl border border-red-200 bg-red-50 hover:bg-red-100 text-red-700 font-bold text-xs flex items-center gap-1 transition-all active:scale-95"
+                            >
+                              <X className="w-3.5 h-3.5" />
+                              <span>Cancel Order</span>
+                            </button>
+                          )}
+                          <a
+                            href={buildWhatsAppSupportUrl({
+                              whatsappNumber,
+                              customerName: customer.name,
+                              customerPhone: customer.phone,
+                              orderNumber: o.orderNumber,
+                              message: "I have a question regarding this product order.",
+                            })}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="px-3 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs flex items-center gap-1.5 shadow-xs transition-all active:scale-95"
+                          >
+                            <WhatsAppIcon className="w-3.5 h-3.5" />
+                            <span>WhatsApp</span>
+                          </a>
+                          <Link
+                            href={`/track?orderNumber=${o.orderNumber}&phone=${customer.phone}`}
+                            className="px-3.5 py-1.5 rounded-xl bg-[#155EEF] hover:bg-[#0040C1] text-white font-bold text-xs flex items-center gap-1 shadow-xs transition-all active:scale-95"
+                          >
+                            <span>Track Order</span>
+                            <ArrowRight className="w-3.5 h-3.5" />
+                          </Link>
+                        </div>
                       </div>
                     </div>
-
-                    <div className="pt-2 border-t border-slate-100 flex items-center justify-between">
-                      <span className="text-[11px] text-[#667085]">
-                        {o.deliveryType === "STORE_PICKUP" ? "Store Pickup" : "Doorstep Delivery"}
-                      </span>
-
-                      <div className="flex items-center gap-2">
-                        <a
-                          href={buildWhatsAppSupportUrl({
-                            whatsappNumber,
-                            customerName: customer.name,
-                            customerPhone: customer.phone,
-                            orderNumber: o.orderNumber,
-                            message: "I have a question regarding this product order.",
-                          })}
-                          target="_blank"
-                          rel="noopener noreferrer"
-                          className="px-3 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs flex items-center gap-1.5 shadow-xs transition-all active:scale-95"
-                        >
-                          <WhatsAppIcon className="w-3.5 h-3.5" />
-                          <span>WhatsApp</span>
-                        </a>
-                        <Link
-                          href={`/track?orderNumber=${o.orderNumber}&phone=${customer.phone}`}
-                          className="px-3.5 py-1.5 rounded-xl bg-[#155EEF] hover:bg-[#0040C1] text-white font-bold text-xs flex items-center gap-1 shadow-xs transition-all active:scale-95"
-                        >
-                          <span>Track Order</span>
-                          <ArrowRight className="w-3.5 h-3.5" />
-                        </Link>
-                      </div>
-                    </div>
-                  </div>
-                ))}
+                  );
+                })}
               </div>
             )}
           </div>
@@ -1426,6 +1541,88 @@ export default function AccountPage() {
           </div>
         )}
       </div>
+
+      {/* Cancel Order Modal */}
+      {cancelOrderTarget && (
+        <div className="fixed inset-0 z-[70] bg-slate-950/60 backdrop-blur-xs flex items-end sm:items-center justify-center p-0 sm:p-4">
+          <div className="bg-white rounded-t-3xl sm:rounded-3xl w-full max-w-md p-5 sm:p-6 space-y-4 shadow-2xl border border-slate-200 pb-[max(1.25rem,env(safe-area-inset-bottom))]">
+            <div className="flex items-center justify-between border-b border-slate-100 pb-3">
+              <div>
+                <h3 className="text-base font-black text-[#101828]">
+                  Cancel Order #{cancelOrderTarget.orderNumber}
+                </h3>
+                <p className="text-xs text-[#667085]">
+                  Amount: {formatINR(cancelOrderTarget.totalAmount)}
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setCancelOrderTarget(null)}
+                className="p-1.5 rounded-lg text-slate-400 hover:text-slate-600"
+              >
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+
+            <div className="space-y-3 text-xs">
+              <div>
+                <label className="block font-bold text-[#344054] mb-1">
+                  Cancellation Reason
+                </label>
+                <input
+                  type="text"
+                  value={cancelOrderReason}
+                  onChange={(e) => setCancelOrderReason(e.target.value)}
+                  className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm sm:text-xs text-[#101828] focus:outline-none focus:ring-2 focus:ring-[#155EEF]"
+                />
+              </div>
+
+              {(cancelOrderTarget.payments || []).some((p: any) => p.status === "SUCCESS") && (
+                <div>
+                  <label className="block font-bold text-[#344054] mb-1">
+                    UPI ID for Refund ({formatINR(cancelOrderTarget.totalAmount)})
+                  </label>
+                  <input
+                    type="text"
+                    value={cancelOrderUpi}
+                    onChange={(e) => setCancelOrderUpi(e.target.value)}
+                    placeholder="e.g. 9876543210@upi"
+                    className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 font-mono text-sm sm:text-xs text-[#101828] focus:outline-none focus:ring-2 focus:ring-[#155EEF]"
+                  />
+                  <p className="text-[11px] text-slate-500 mt-1">
+                    Refunds are processed back to your UPI within 2–3 working days.
+                  </p>
+                </div>
+              )}
+            </div>
+
+            <div className="flex items-center justify-end gap-2 pt-2 border-t border-slate-100">
+              <button
+                type="button"
+                onClick={() => setCancelOrderTarget(null)}
+                className="px-4 py-2.5 rounded-xl border border-slate-200 text-slate-600 font-bold text-xs"
+              >
+                Keep Order
+              </button>
+              <button
+                type="button"
+                disabled={cancellingOrder}
+                onClick={handleConfirmCancelOrder}
+                className="px-5 py-2.5 rounded-xl bg-red-600 hover:bg-red-700 text-white font-bold text-xs shadow-xs flex items-center gap-1.5 disabled:opacity-50"
+              >
+                {cancellingOrder ? (
+                  <>
+                    <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                    <span>Cancelling...</span>
+                  </>
+                ) : (
+                  <span>Confirm Cancellation</span>
+                )}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

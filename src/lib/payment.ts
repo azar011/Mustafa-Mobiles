@@ -244,12 +244,23 @@ export async function verifyPaymentSignature(params: {
     });
   }
 
-  // If this payment is for a product order
+  // If this payment is for a product order, mark PAYMENT_COMPLETED (awaiting admin call to confirm & place)
   if (updatedPayment.orderId && updatedPayment.paymentType === PaymentType.PRODUCT_ORDER) {
-    await prisma.productOrder.update({
+    const order = await prisma.productOrder.update({
       where: { id: updatedPayment.orderId },
       data: {
-        status: "ORDER_CONFIRMED",
+        status: "PAYMENT_COMPLETED",
+      },
+      select: { id: true, orderNumber: true, customerId: true, totalAmount: true },
+    });
+
+    await prisma.notification.create({
+      data: {
+        customerId: order.customerId,
+        title: "Payment Received • Awaiting Admin Call",
+        message: `Payment of ₹${updatedPayment.amount} received for order ${order.orderNumber}. Our admin will call you shortly to confirm delivery before placing the order.`,
+        type: "ORDER_UPDATE",
+        payload: { orderId: order.id, orderNumber: order.orderNumber },
       },
     });
   }

@@ -281,23 +281,38 @@ export default function AdminSettingsPage() {
             </div>
 
             <div>
-              <label className="block text-slate-700 font-bold mb-1">Base Product Delivery Fee (₹)</label>
+              <div className="flex items-center justify-between mb-1">
+                <label className="block text-slate-700 font-bold">Product Delivery Charge (₹)</label>
+                <span className="text-[11px] font-bold text-[#155EEF] bg-blue-50 border border-blue-200 px-2 py-0.5 rounded-md">
+                  Active: ₹{baseDeliveryFee}
+                </span>
+              </div>
               <input
                 type="number"
+                min="0"
+                step="1"
                 value={baseDeliveryFee}
                 onChange={(e) => setBaseDeliveryFee(Number(e.target.value))}
-                className="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 border border-slate-300 text-slate-900 focus:ring-2 focus:ring-[#155EEF] focus:outline-none"
+                className="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 border border-slate-300 text-slate-900 font-bold focus:ring-2 focus:ring-[#155EEF] focus:outline-none"
               />
+              <span className="text-[10px] text-slate-500 mt-1 block">
+                Added to doorstep product order payments at checkout.
+              </span>
             </div>
 
             <div>
               <label className="block text-slate-700 font-bold mb-1">Free Delivery Threshold (₹)</label>
               <input
                 type="number"
+                min="0"
+                step="1"
                 value={freeDeliveryThreshold}
                 onChange={(e) => setFreeDeliveryThreshold(Number(e.target.value))}
                 className="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 border border-slate-300 text-slate-900 focus:ring-2 focus:ring-[#155EEF] focus:outline-none"
               />
+              <span className="text-[10px] text-slate-500 mt-1 block">
+                Orders above this amount get FREE delivery. Set to 0 to always charge ₹{baseDeliveryFee}.
+              </span>
             </div>
           </div>
         </div>

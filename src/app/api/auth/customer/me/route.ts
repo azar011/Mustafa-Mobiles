@@ -25,7 +25,11 @@ export async function GET() {
       productOrders: {
         orderBy: { createdAt: "desc" },
         take: 10,
-        include: { items: true },
+        include: {
+          items: true,
+          payments: { include: { refunds: true }, orderBy: { createdAt: "desc" } },
+          refunds: { orderBy: { createdAt: "desc" } },
+        },
       },
     },
   });

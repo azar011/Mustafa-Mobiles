@@ -24,7 +24,11 @@ export async function GET(req: Request) {
         address: true,
         items: { include: { product: true } },
         delivery: { include: { staff: true } },
-        payments: { orderBy: { createdAt: "desc" } },
+        payments: {
+          include: { refunds: true },
+          orderBy: { createdAt: "desc" },
+        },
+        refunds: { orderBy: { createdAt: "desc" } },
       },
     });
 

@@ -30,7 +30,8 @@ export async function GET(req: Request) {
         address: true,
         items: { include: { product: true } },
         delivery: { include: { staff: true } },
-        payments: true,
+        payments: { include: { refunds: true } },
+        refunds: { orderBy: { createdAt: "desc" } },
         coupon: true,
       },
     });
@@ -142,8 +143,11 @@ export async function POST(req: Request) {
 
       distanceKm = distCheck.distanceKm;
       customerCoords = { lat: distCheck.customerLatitude, lng: distCheck.customerLongitude };
-      // Free delivery if above threshold
-      deliveryFee = subtotal >= shop.freeDeliveryThreshold ? 0 : shop.baseDeliveryFee;
+      // Apply admin-configured delivery fee (charge baseDeliveryFee if no free threshold or below threshold)
+      deliveryFee =
+        shop.freeDeliveryThreshold > 0 && subtotal >= shop.freeDeliveryThreshold
+          ? 0
+          : shop.baseDeliveryFee;
     }
 
     // 3. Coupon calculation

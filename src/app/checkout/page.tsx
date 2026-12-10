@@ -129,6 +129,56 @@ function CheckoutContent() {
   const [distanceInfo, setDistanceInfo] = useState<any>(null);
   const [isLocating, setIsLocating] = useState(false);
 
+  // Admin-configured delivery charge & coupon state
+  const [baseDeliveryFee, setBaseDeliveryFee] = useState(40);
+  const [freeDeliveryThreshold, setFreeDeliveryThreshold] = useState(999);
+  const [appliedCoupon, setAppliedCoupon] = useState<any>(null);
+
+  useEffect(() => {
+    fetch("/api/settings")
+      .then((res) => res.json())
+      .then((data) => {
+        if (data?.settings) {
+          if (data.settings.baseDeliveryFee !== undefined) {
+            setBaseDeliveryFee(Number(data.settings.baseDeliveryFee));
+          }
+          if (data.settings.freeDeliveryThreshold !== undefined) {
+            setFreeDeliveryThreshold(Number(data.settings.freeDeliveryThreshold));
+          }
+        }
+      })
+      .catch(() => {});
+
+    if (couponFromUrl) {
+      fetch(`/api/coupons?code=${encodeURIComponent(couponFromUrl)}`)
+        .then((res) => res.json())
+        .then((data) => {
+          if (data?.coupon) setAppliedCoupon(data.coupon);
+        })
+        .catch(() => {});
+    }
+  }, [couponFromUrl]);
+
+  let discountAmount = 0;
+  if (appliedCoupon && subtotal >= appliedCoupon.minOrderAmount) {
+    if (appliedCoupon.discountType === "PERCENTAGE") {
+      discountAmount = (subtotal * appliedCoupon.discountValue) / 100;
+      if (appliedCoupon.maxDiscount && discountAmount > appliedCoupon.maxDiscount) {
+        discountAmount = appliedCoupon.maxDiscount;
+      }
+    } else {
+      discountAmount = appliedCoupon.discountValue;
+    }
+  }
+
+  const computedDeliveryFee =
+    deliveryType === "STORE_PICKUP"
+      ? 0
+      : freeDeliveryThreshold > 0 && subtotal >= freeDeliveryThreshold
+      ? 0
+      : baseDeliveryFee;
+  const computedTotalDue = Math.max(0, subtotal - discountAmount + computedDeliveryFee);
+
   // Payment & Order state
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [paymentOrder, setPaymentOrder] = useState<any>(null);
@@ -338,7 +388,7 @@ function CheckoutContent() {
     setIsPaymentModalOpen(false);
     setConfirmedOrder((prev: any) => ({
       ...prev,
-      status: "ORDER_CONFIRMED",
+      status: "PAYMENT_COMPLETED",
       transactionId: result.transactionId,
     }));
     clearCart();
@@ -402,23 +452,26 @@ function CheckoutContent() {
     );
   }
 
-  // ORDER CONFIRMED RECEIPT SCREEN
-  if (confirmedOrder && confirmedOrder.status === "ORDER_CONFIRMED") {
+  // ORDER PAYMENT RECEIVED -> AWAITING ADMIN CALL CONFIRMATION RECEIPT SCREEN
+  if (confirmedOrder && confirmedOrder.status === "PAYMENT_COMPLETED") {
     return (
       <div className="max-w-2xl mx-auto px-4 py-12 space-y-6">
-        <div className="bg-white rounded-3xl p-8 border border-slate-200 shadow-xs text-center space-y-6">
-          <div className="w-16 h-16 rounded-full bg-emerald-100 text-emerald-600 flex items-center justify-center mx-auto">
+        <div className="bg-white rounded-3xl p-6 sm:p-8 border border-slate-200 shadow-xs text-center space-y-6">
+          <div className="w-16 h-16 rounded-full bg-amber-100 text-amber-700 flex items-center justify-center mx-auto">
             <CheckCircle2 className="w-10 h-10" />
           </div>
 
-          <div className="space-y-1">
-            <span className="px-3.5 py-1 rounded-full bg-emerald-50 text-emerald-700 font-bold text-xs uppercase tracking-wider border border-emerald-200">
-              Payment Verified & Order Confirmed
+          <div className="space-y-2">
+            <span className="inline-block px-3.5 py-1 rounded-full bg-amber-50 text-amber-800 font-bold text-xs uppercase tracking-wider border border-amber-200">
+              Payment Verified • Awaiting Admin Call
             </span>
-            <h1 className="text-3xl font-black text-slate-900 mt-2">
+            <h1 className="text-2xl sm:text-3xl font-black text-slate-900 mt-2">
               #{confirmedOrder.orderNumber}
             </h1>
-            <p className="text-xs text-slate-500 font-mono">
+            <p className="text-xs text-slate-600 max-w-md mx-auto leading-relaxed">
+              Your payment of <strong>{formatINR(confirmedOrder.totalAmount)}</strong> is verified. Our admin will call <strong>+91 {customerPhone}</strong> to confirm delivery before placing your order. You can also cancel anytime before dispatch for a refund.
+            </p>
+            <p className="text-[11px] text-slate-400 font-mono">
               Transaction ID: {confirmedOrder.transactionId || "Verified via UPI"}
             </p>
           </div>
@@ -435,6 +488,22 @@ function CheckoutContent() {
             <div className="flex justify-between">
               <span className="text-slate-500">Phone Number</span>
               <span className="font-bold text-slate-900">+91 {customerPhone}</span>
+            </div>
+            <div className="flex justify-between">
+              <span className="text-slate-500">Subtotal</span>
+              <span className="font-bold text-slate-900">{formatINR(confirmedOrder.subtotal)}</span>
+            </div>
+            {confirmedOrder.discount > 0 && (
+              <div className="flex justify-between text-emerald-700 font-semibold">
+                <span>Coupon Discount</span>
+                <span>-{formatINR(confirmedOrder.discount)}</span>
+              </div>
+            )}
+            <div className="flex justify-between">
+              <span className="text-slate-500">Delivery Charge</span>
+              <span className="font-bold text-slate-900">
+                {confirmedOrder.deliveryFee > 0 ? formatINR(confirmedOrder.deliveryFee) : "FREE"}
+              </span>
             </div>
             <div className="flex justify-between border-t border-slate-200 pt-2 font-bold text-slate-900 text-sm">
               <span>Total Amount Paid</span>
@@ -845,10 +914,16 @@ function CheckoutContent() {
                 <span>Subtotal</span>
                 <span className="font-bold text-slate-900">{formatINR(subtotal)}</span>
               </div>
+              {discountAmount > 0 && (
+                <div className="flex justify-between text-emerald-600 font-semibold">
+                  <span>Coupon ({appliedCoupon?.code})</span>
+                  <span>-{formatINR(discountAmount)}</span>
+                </div>
+              )}
               <div className="flex justify-between">
                 <span>Delivery Charge</span>
                 <span className="font-bold text-slate-900">
-                  {deliveryType === "STORE_PICKUP" || subtotal >= 999 ? "FREE" : "₹40.00"}
+                  {computedDeliveryFee === 0 ? "FREE" : formatINR(computedDeliveryFee)}
                 </span>
               </div>
             </div>
@@ -856,7 +931,7 @@ function CheckoutContent() {
             <div className="border-t border-slate-200 pt-3 flex justify-between items-baseline">
               <span className="font-bold text-slate-900 text-sm">Total Due</span>
               <span className="font-black text-2xl text-slate-900">
-                {formatINR(subtotal + (deliveryType === "STORE_PICKUP" || subtotal >= 999 ? 0 : 40))}
+                {formatINR(computedTotalDue)}
               </span>
             </div>
 

@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useEffect, useState } from "react";
 import { useCart } from "@/context/CartContext";
 import { formatINR } from "@/lib/utils";
 import Link from "next/link";
@@ -19,8 +19,6 @@ import {
   CheckCircle2,
 } from "lucide-react";
 
-const FREE_DELIVERY_THRESHOLD = 999;
-
 export default function CartPage() {
   const {
     items,
@@ -37,6 +35,24 @@ export default function CartPage() {
   const [appliedCoupon, setAppliedCoupon] = useState<any>(null);
   const [couponError, setCouponError] = useState<string | null>(null);
   const [validatingCoupon, setValidatingCoupon] = useState(false);
+  const [baseDeliveryFee, setBaseDeliveryFee] = useState(40);
+  const [freeDeliveryThreshold, setFreeDeliveryThreshold] = useState(999);
+
+  useEffect(() => {
+    fetch("/api/settings")
+      .then((res) => res.json())
+      .then((data) => {
+        if (data?.settings) {
+          if (data.settings.baseDeliveryFee !== undefined) {
+            setBaseDeliveryFee(Number(data.settings.baseDeliveryFee));
+          }
+          if (data.settings.freeDeliveryThreshold !== undefined) {
+            setFreeDeliveryThreshold(Number(data.settings.freeDeliveryThreshold));
+          }
+        }
+      })
+      .catch(() => {});
+  }, []);
 
   const handleApplyCoupon = async () => {
     if (!couponCode.trim()) return;
@@ -72,10 +88,16 @@ export default function CartPage() {
     }
   }
 
-  const estimatedDelivery = subtotal >= FREE_DELIVERY_THRESHOLD ? 0 : 40;
+  const hasFreeThreshold = freeDeliveryThreshold > 0;
+  const estimatedDelivery =
+    hasFreeThreshold && subtotal >= freeDeliveryThreshold ? 0 : baseDeliveryFee;
   const estimatedTotal = Math.max(0, subtotal - discountAmount + estimatedDelivery);
-  const freeDeliveryRemaining = Math.max(0, FREE_DELIVERY_THRESHOLD - subtotal);
-  const freeDeliveryProgress = Math.min(100, Math.round((subtotal / FREE_DELIVERY_THRESHOLD) * 100));
+  const freeDeliveryRemaining = hasFreeThreshold
+    ? Math.max(0, freeDeliveryThreshold - subtotal)
+    : 0;
+  const freeDeliveryProgress = hasFreeThreshold
+    ? Math.min(100, Math.round((subtotal / freeDeliveryThreshold) * 100))
+    : 0;
 
   if (authLoading) {
     return (
@@ -161,36 +183,38 @@ export default function CartPage() {
         </div>
       </div>
 
-      {/* Free Delivery Progress Bar */}
-      <div className="bg-white rounded-2xl border border-slate-200/90 p-3.5 sm:p-4 shadow-xs space-y-2">
-        <div className="flex items-center justify-between gap-2 text-xs">
-          {freeDeliveryRemaining === 0 ? (
-            <span className="font-bold text-emerald-700 flex items-center gap-1.5">
-              <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0" />
-              <span>Unlocked! You qualify for FREE Doorstep Delivery (within 20 KM)</span>
-            </span>
-          ) : (
-            <span className="font-semibold text-slate-700 flex items-center gap-1.5">
-              <Truck className="w-4 h-4 text-[#155EEF] shrink-0" />
-              <span>
-                Add <strong className="text-[#155EEF]">{formatINR(freeDeliveryRemaining)}</strong> more for{" "}
-                <strong>FREE Delivery</strong>
+      {/* Free Delivery Progress Bar (when threshold > 0) */}
+      {hasFreeThreshold && (
+        <div className="bg-white rounded-2xl border border-slate-200/90 p-3.5 sm:p-4 shadow-xs space-y-2">
+          <div className="flex items-center justify-between gap-2 text-xs">
+            {freeDeliveryRemaining === 0 ? (
+              <span className="font-bold text-emerald-700 flex items-center gap-1.5">
+                <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0" />
+                <span>Unlocked! You qualify for FREE Doorstep Delivery (within 20 KM)</span>
               </span>
+            ) : (
+              <span className="font-semibold text-slate-700 flex items-center gap-1.5">
+                <Truck className="w-4 h-4 text-[#155EEF] shrink-0" />
+                <span>
+                  Add <strong className="text-[#155EEF]">{formatINR(freeDeliveryRemaining)}</strong> more for{" "}
+                  <strong>FREE Delivery</strong>
+                </span>
+              </span>
+            )}
+            <span className="font-mono font-bold text-[11px] text-slate-500 shrink-0">
+              {freeDeliveryProgress}%
             </span>
-          )}
-          <span className="font-mono font-bold text-[11px] text-slate-500 shrink-0">
-            {freeDeliveryProgress}%
-          </span>
+          </div>
+          <div className="w-full h-2 bg-slate-100 rounded-full overflow-hidden">
+            <div
+              className={`h-full rounded-full transition-all duration-300 ${
+                freeDeliveryRemaining === 0 ? "bg-emerald-500" : "bg-[#155EEF]"
+              }`}
+              style={{ width: `${freeDeliveryProgress}%` }}
+            />
+          </div>
         </div>
-        <div className="w-full h-2 bg-slate-100 rounded-full overflow-hidden">
-          <div
-            className={`h-full rounded-full transition-all duration-300 ${
-              freeDeliveryRemaining === 0 ? "bg-emerald-500" : "bg-[#155EEF]"
-            }`}
-            style={{ width: `${freeDeliveryProgress}%` }}
-          />
-        </div>
-      </div>
+      )}
 
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 lg:gap-8">
         {/* Cart items list: Compact horizontal e-com layout on mobile */}
