@@ -149,6 +149,7 @@ export default function AccountPage() {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
+          mode: authMode === "SIGNIN" ? "SIGNIN" : "SIGNUP",
           phone: cleanPhone,
           name: nameInput.trim() || undefined,
           email: emailInput.trim() || undefined,
@@ -159,6 +160,7 @@ export default function AccountPage() {
         throw new Error(data.error || "Authentication failed.");
       }
       setAuthSuccessMsg("Signed in successfully!");
+      window.dispatchEvent(new Event("mm-auth-changed"));
       fetchCustomer();
     } catch (err: any) {
       setAuthError(err.message || "Failed to sign in. Please try again.");
@@ -187,6 +189,7 @@ export default function AccountPage() {
       }
       setIsGoogleModalOpen(false);
       setAuthSuccessMsg("Signed in with Google successfully! ✓");
+      window.dispatchEvent(new Event("mm-auth-changed"));
       fetchCustomer();
     } catch (err: any) {
       setAuthError(err.message || "Failed to sign in with Google.");
@@ -225,6 +228,7 @@ export default function AccountPage() {
   const handleLogout = async () => {
     await fetch("/api/auth/customer/logout", { method: "POST" });
     setCustomer(null);
+    window.dispatchEvent(new Event("mm-auth-changed"));
   };
 
   if (loading) {
@@ -376,21 +380,19 @@ export default function AccountPage() {
 
             {/* AUTH FORM */}
             <form onSubmit={handleAuthSubmit} className="space-y-4">
-              {authMode === "REGISTER" && (
-                <div>
-                  <label className="block text-xs font-bold text-[#344054] mb-1.5">
-                    Your Full Name *
-                  </label>
-                  <input
-                    type="text"
-                    required
-                    placeholder="e.g. Azarudeen"
-                    value={nameInput}
-                    onChange={(e) => setNameInput(e.target.value)}
-                    className="w-full px-4 py-2.5 rounded-xl border border-slate-300 focus:outline-none focus:ring-2 focus:ring-[#155EEF] text-sm text-[#101828]"
-                  />
-                </div>
-              )}
+              <div>
+                <label className="block text-xs font-bold text-[#344054] mb-1.5">
+                  Your Full Name {authMode === "REGISTER" ? "*" : <span className="font-normal text-slate-400">(optional on Sign In)</span>}
+                </label>
+                <input
+                  type="text"
+                  required={authMode === "REGISTER"}
+                  placeholder="e.g. Azarudeen"
+                  value={nameInput}
+                  onChange={(e) => setNameInput(e.target.value)}
+                  className="w-full px-4 py-2.5 rounded-xl border border-slate-300 focus:outline-none focus:ring-2 focus:ring-[#155EEF] text-sm text-[#101828]"
+                />
+              </div>
 
               <div>
                 <label className="block text-xs font-bold text-[#344054] mb-1.5">

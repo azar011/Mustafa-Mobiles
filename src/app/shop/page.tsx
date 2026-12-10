@@ -1,17 +1,17 @@
 import React from "react";
 import Link from "next/link";
 import { prisma } from "@/lib/prisma";
-import { formatINR } from "@/lib/utils";
 import { ShopFiltersModal } from "@/components/ShopFiltersModal";
+import { ShopProductCard } from "@/components/ShopProductCard";
 import {
   ShoppingBag,
   Filter,
   Search,
-  CheckCircle2,
-  ArrowRight,
   ShieldCheck,
-  Tag,
   Sparkles,
+  Truck,
+  RotateCcw,
+  X,
 } from "lucide-react";
 
 export const dynamic = "force-dynamic";
@@ -50,6 +50,7 @@ export default async function ShopPage({
       include: {
         category: true,
         images: { where: { isPrimary: true } },
+        reviews: { where: { isApproved: true }, select: { rating: true } },
       },
     }),
     prisma.category.findMany({
@@ -85,10 +86,50 @@ export default async function ShopPage({
             name="search"
             placeholder="Search phones, chargers..."
             defaultValue={search || ""}
-            className="w-full pl-10 pr-4 py-2.5 rounded-xl border border-slate-300 focus:outline-none focus:ring-2 focus:ring-[#155EEF] text-sm bg-white text-[#101828]"
+            className="w-full pl-10 pr-9 py-2.5 rounded-xl border border-slate-300 focus:outline-none focus:ring-2 focus:ring-[#155EEF] text-sm bg-white text-[#101828]"
           />
           <Search className="w-4 h-4 text-slate-400 absolute left-3.5 top-3.5" />
+          {search && (
+            <Link
+              href={`/shop${categorySlug ? `?category=${categorySlug}` : ""}`}
+              className="absolute right-3 top-3 text-slate-400 hover:text-slate-700"
+              aria-label="Clear search"
+            >
+              <X className="w-4 h-4" />
+            </Link>
+          )}
         </form>
+      </div>
+
+      {/* E-Commerce Trust & Perks Strip */}
+      <div className="grid grid-cols-3 gap-2 sm:gap-4 bg-white p-3 sm:p-4 rounded-2xl border border-slate-200/80 shadow-xs text-[10px] sm:text-xs">
+        <div className="flex items-center gap-2">
+          <div className="w-7 h-7 sm:w-8 sm:h-8 rounded-xl bg-blue-50 text-[#155EEF] flex items-center justify-center shrink-0">
+            <Truck className="w-3.5 h-3.5 sm:w-4 sm:h-4" />
+          </div>
+          <div className="min-w-0">
+            <p className="font-bold text-[#101828] truncate">Free Delivery</p>
+            <p className="text-slate-500 hidden sm:block">On orders ₹999+ (20 KM)</p>
+          </div>
+        </div>
+        <div className="flex items-center gap-2">
+          <div className="w-7 h-7 sm:w-8 sm:h-8 rounded-xl bg-emerald-50 text-emerald-600 flex items-center justify-center shrink-0">
+            <ShieldCheck className="w-3.5 h-3.5 sm:w-4 sm:h-4" />
+          </div>
+          <div className="min-w-0">
+            <p className="font-bold text-[#101828] truncate">100% Genuine</p>
+            <p className="text-slate-500 hidden sm:block">Official brand warranty</p>
+          </div>
+        </div>
+        <div className="flex items-center gap-2">
+          <div className="w-7 h-7 sm:w-8 sm:h-8 rounded-xl bg-amber-50 text-amber-600 flex items-center justify-center shrink-0">
+            <RotateCcw className="w-3.5 h-3.5 sm:w-4 sm:h-4" />
+          </div>
+          <div className="min-w-0">
+            <p className="font-bold text-[#101828] truncate">Store Pickup</p>
+            <p className="text-slate-500 hidden sm:block">Zero fee at Trichy hub</p>
+          </div>
+        </div>
       </div>
 
       {/* MOBILE-ONLY FLIPKART-STYLE FILTER BAR & BOTTOM SHEETS */}
@@ -184,6 +225,46 @@ export default async function ShopPage({
             </div>
           </div>
 
+          {/* Active Filter Chips */}
+          {(categorySlug || brand || search) && (
+            <div className="flex flex-wrap items-center gap-2 text-xs">
+              <span className="text-slate-500 font-semibold">Active filters:</span>
+              {categorySlug && (
+                <Link
+                  href={`/shop?${brand ? `brand=${brand}&` : ""}${search ? `search=${encodeURIComponent(search)}` : ""}`}
+                  className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-[#eff4ff] text-[#155EEF] border border-blue-200 font-bold"
+                >
+                  <span>Category: {categories.find((c) => c.slug === categorySlug)?.name || categorySlug}</span>
+                  <X className="w-3 h-3" />
+                </Link>
+              )}
+              {brand && (
+                <Link
+                  href={`/shop?${categorySlug ? `category=${categorySlug}&` : ""}${search ? `search=${encodeURIComponent(search)}` : ""}`}
+                  className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-slate-100 text-slate-800 border border-slate-200 font-bold"
+                >
+                  <span>Brand: {brand}</span>
+                  <X className="w-3 h-3" />
+                </Link>
+              )}
+              {search && (
+                <Link
+                  href={`/shop?${categorySlug ? `category=${categorySlug}&` : ""}${brand ? `brand=${brand}` : ""}`}
+                  className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-amber-50 text-amber-800 border border-amber-200 font-bold"
+                >
+                  <span>&ldquo;{search}&rdquo;</span>
+                  <X className="w-3 h-3" />
+                </Link>
+              )}
+              <Link
+                href="/shop"
+                className="text-red-600 font-bold hover:underline ml-1"
+              >
+                Clear All
+              </Link>
+            </div>
+          )}
+
           {products.length === 0 ? (
             <div className="bg-white rounded-2xl p-12 text-center border border-slate-200 space-y-3">
               <ShoppingBag className="w-12 h-12 text-slate-300 mx-auto" />
@@ -195,83 +276,10 @@ export default async function ShopPage({
             </div>
           ) : (
             /* FLIPKART-STYLE 2-COLUMN RESPONSIVE PRODUCT GRID */
-            <div className="grid grid-cols-2 lg:grid-cols-3 gap-3 sm:gap-6">
-              {products.map((p) => {
-                const primaryImage =
-                  p.images[0]?.url ||
-                  "https://images.unsplash.com/photo-1598327105666-5b89351aff97?w=800&auto=format&fit=crop&q=80";
-                return (
-                  <Link
-                    key={p.id}
-                    href={`/shop/${p.slug}`}
-                    className="bg-white rounded-2xl border border-slate-200/80 overflow-hidden shadow-xs hover:shadow-md hover:border-[#155EEF]/50 transition-all flex flex-col justify-between group active:scale-[0.98]"
-                  >
-                    <div>
-                      {/* Product Image Container */}
-                      <div className="relative aspect-[4/3] sm:aspect-square w-full bg-slate-50 p-2.5 sm:p-4 flex items-center justify-center overflow-hidden border-b border-slate-100">
-                        <img
-                          src={primaryImage}
-                          alt={p.name}
-                          loading="lazy"
-                          className="object-contain w-full h-full group-hover:scale-105 transition-transform duration-300 drop-shadow-xs"
-                        />
-                        {p.discount > 0 && (
-                          <span className="absolute top-2 left-2 px-1.5 py-0.5 rounded-md bg-[#12B76A] text-white font-black text-[9px] sm:text-[10px] shadow-xs">
-                            {p.discount}% OFF
-                          </span>
-                        )}
-                        <span className="absolute top-2 right-2 px-1.5 py-0.5 rounded-md bg-white/90 backdrop-blur-xs border border-slate-200 text-[#101828] font-bold text-[9px] sm:text-[10px]">
-                          {p.brand}
-                        </span>
-                      </div>
-
-                      {/* Product Title & Category */}
-                      <div className="p-3 sm:p-4 space-y-1">
-                        <span className="text-[9px] sm:text-[10px] font-bold text-[#155EEF] uppercase tracking-wider block">
-                          {p.category.name}
-                        </span>
-                        <h3 className="text-xs sm:text-sm font-semibold text-[#101828] group-hover:text-[#155EEF] transition-colors line-clamp-2 leading-snug min-h-[2rem] sm:min-h-[2.5rem]">
-                          {p.name}
-                        </h3>
-                      </div>
-                    </div>
-
-                    {/* Price & Action Row */}
-                    <div className="p-3 sm:p-4 pt-0">
-                      <div className="pt-2 border-t border-slate-100 flex items-baseline gap-1.5 flex-wrap">
-                        <span className="text-sm sm:text-base font-black text-[#101828]">
-                          {formatINR(p.sellingPrice)}
-                        </span>
-                        {p.originalPrice > p.sellingPrice && (
-                          <span className="text-[10px] sm:text-[11px] text-[#667085] line-through">
-                            {formatINR(p.originalPrice)}
-                          </span>
-                        )}
-                        {p.discount > 0 && (
-                          <span className="text-[10px] font-bold text-[#12B76A]">
-                            {p.discount}% off
-                          </span>
-                        )}
-                      </div>
-
-                      <div className="mt-2 pt-2 border-t border-slate-100/60 flex items-center justify-between text-[10px]">
-                        {p.stock > 0 ? (
-                          <span className="text-[#12B76A] font-bold flex items-center gap-1">
-                            <span className="w-1.5 h-1.5 rounded-full bg-[#12B76A]"></span>
-                            In Stock
-                          </span>
-                        ) : (
-                          <span className="text-red-600 font-bold">Out of Stock</span>
-                        )}
-                        <span className="text-[#155EEF] font-bold flex items-center gap-0.5 group-hover:translate-x-1 transition-transform">
-                          <span>View</span>
-                          <span>→</span>
-                        </span>
-                      </div>
-                    </div>
-                  </Link>
-                );
-              })}
+            <div className="grid grid-cols-2 lg:grid-cols-3 gap-3 sm:gap-5">
+              {products.map((p) => (
+                <ShopProductCard key={p.id} product={p} />
+              ))}
             </div>
           )}
         </main>

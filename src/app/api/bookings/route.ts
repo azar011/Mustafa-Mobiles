@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
-import { getAuthenticatedAdmin } from "@/lib/auth";
+import { getAuthenticatedAdmin, getAuthenticatedCustomer } from "@/lib/auth";
 import { validateServiceDistance, getShopSettings } from "@/lib/distance";
 import { generateBookingNumber } from "@/lib/utils";
 import { createPaymentOrder } from "@/lib/payment";
@@ -141,13 +141,23 @@ export async function POST(req: Request) {
     const shop = await getShopSettings();
     const pickupFee = shop.pickupFee || 1.0;
     const defaultUpiId = body.customerUpiId?.trim() || `${cleanedPhone}@upi`;
+    const customerSession = await getAuthenticatedCustomer();
 
     // 3. Database Transaction for safe multi-entity creation
     const booking = await prisma.$transaction(async (tx) => {
-      // Find or create customer
-      let customer = await tx.customer.findFirst({
-        where: { phone: cleanedPhone },
-      });
+      // Prefer authenticated customer, else match by phone + name
+      let customer = customerSession
+        ? await tx.customer.findUnique({ where: { id: customerSession.customerId } })
+        : null;
+
+      if (!customer) {
+        customer = await tx.customer.findFirst({
+          where: {
+            phone: cleanedPhone,
+            name: { equals: customerName.trim(), mode: "insensitive" },
+          },
+        });
+      }
 
       if (!customer) {
         customer = await tx.customer.create({
@@ -167,23 +177,39 @@ export async function POST(req: Request) {
         });
       }
 
-      // Create address
-      const address = await tx.address.create({
-        data: {
+      // Reuse matching saved address or create a new one
+      const cleanDoor = doorNo.trim();
+      const cleanArea = area.trim();
+      const cleanCity = city.trim();
+      const cleanPin = (pincode || "620020").trim();
+
+      let address = await tx.address.findFirst({
+        where: {
           customerId: customer.id,
-          doorNo,
-          street: street || area,
-          area,
-          city,
-          district: district || city,
-          state: state || "Tamil Nadu",
-          pincode: pincode || "620020",
-          landmark: landmark || null,
-          latitude: distanceCheck.customerLatitude,
-          longitude: distanceCheck.customerLongitude,
-          formatted: `${doorNo}, ${street || ""}, ${area}, ${city} - ${pincode}`,
+          doorNo: { equals: cleanDoor, mode: "insensitive" },
+          area: { equals: cleanArea, mode: "insensitive" },
+          pincode: cleanPin,
         },
       });
+
+      if (!address) {
+        address = await tx.address.create({
+          data: {
+            customerId: customer.id,
+            doorNo: cleanDoor,
+            street: street || cleanArea,
+            area: cleanArea,
+            city: cleanCity,
+            district: district || cleanCity,
+            state: state || "Tamil Nadu",
+            pincode: cleanPin,
+            landmark: landmark || null,
+            latitude: distanceCheck.customerLatitude,
+            longitude: distanceCheck.customerLongitude,
+            formatted: `${cleanDoor}, ${street || ""}, ${cleanArea}, ${cleanCity} - ${cleanPin}`,
+          },
+        });
+      }
 
       // Generate unique booking number
       const bookingNumber = generateBookingNumber();

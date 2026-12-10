@@ -68,12 +68,17 @@ export function FloatingContact() {
   useEffect(() => {
     if (pathname?.startsWith("/admin")) return;
 
-    fetch("/api/auth/customer/me")
-      .then((res) => res.json())
-      .then((data) => {
-        setCustomer(data?.customer || null);
-      })
-      .catch(() => setCustomer(null));
+    const syncCustomer = () => {
+      fetch("/api/auth/customer/me")
+        .then((res) => res.json())
+        .then((data) => {
+          setCustomer(data?.customer || null);
+        })
+        .catch(() => setCustomer(null));
+    };
+    syncCustomer();
+    window.addEventListener("mm-auth-changed", syncCustomer);
+    return () => window.removeEventListener("mm-auth-changed", syncCustomer);
   }, [pathname]);
 
   useEffect(() => {

@@ -1,9 +1,7 @@
 import React from "react";
 import { notFound } from "next/navigation";
 import { prisma } from "@/lib/prisma";
-import { formatINR } from "@/lib/utils";
 import ProductDetailClient from "./ProductDetailClient";
-import { ShieldCheck, Truck, RotateCcw, CheckCircle2 } from "lucide-react";
 
 export const dynamic = "force-dynamic";
 
@@ -31,9 +29,24 @@ export default async function ProductDetailPage({
     notFound();
   }
 
+  const relatedProducts = await prisma.product.findMany({
+    where: {
+      isActive: true,
+      id: { not: product.id },
+      categoryId: product.categoryId,
+    },
+    take: 4,
+    orderBy: { createdAt: "desc" },
+    include: {
+      category: true,
+      images: { where: { isPrimary: true } },
+      reviews: { where: { isApproved: true }, select: { rating: true } },
+    },
+  });
+
   return (
-    <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-12 space-y-12">
-      <ProductDetailClient product={product} />
+    <div className="max-w-7xl mx-auto px-3 sm:px-6 lg:px-8 py-6 sm:py-10 space-y-10">
+      <ProductDetailClient product={product} relatedProducts={relatedProducts} />
     </div>
   );
 }

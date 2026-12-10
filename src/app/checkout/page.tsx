@@ -44,7 +44,7 @@ function CheckoutContent() {
   const searchParams = useSearchParams();
   const couponFromUrl = searchParams.get("coupon") || "";
 
-  const { items, subtotal, clearCart } = useCart();
+  const { items, customer: authCustomer, authLoading, openLoginModal, subtotal, clearCart } = useCart();
 
   // Delivery options: 'DELIVERY' | 'STORE_PICKUP'
   const [deliveryType, setDeliveryType] = useState<"DELIVERY" | "STORE_PICKUP">("DELIVERY");
@@ -55,8 +55,12 @@ function CheckoutContent() {
   const [customerPhone, setCustomerPhone] = useState("");
   const [customerEmail, setCustomerEmail] = useState("");
 
-  // Auto-fetch logged in customer on mount to pre-fill details
+  // Auto-fetch logged in customer on mount / auth change to pre-fill details
   useEffect(() => {
+    if (!authCustomer?.id) {
+      setCustomer(null);
+      return;
+    }
     fetch("/api/auth/customer/me")
       .then((res) => res.json())
       .then((data) => {
@@ -73,30 +77,52 @@ function CheckoutContent() {
             setDoorNo(defAddr.doorNo || "");
             setStreet(defAddr.street || "");
             setArea(defAddr.area || "");
-            setCity(defAddr.city || "Tiruchirappalli");
-            setDistrict(defAddr.district || "Tiruchirappalli");
-            setPincode(defAddr.pincode || "620020");
+            setCity(defAddr.city || "");
+            setDistrict(defAddr.district || "");
+            setPincode(defAddr.pincode || "");
             if (defAddr.latitude && defAddr.longitude) {
               setLatitude(defAddr.latitude);
               setLongitude(defAddr.longitude);
             }
+            checkDeliveryDistance({
+              lat: defAddr.latitude,
+              lng: defAddr.longitude,
+              hasGps: Boolean(defAddr.latitude && defAddr.longitude),
+              doorNo: defAddr.doorNo,
+              street: defAddr.street,
+              area: defAddr.area,
+              city: defAddr.city,
+              pincode: defAddr.pincode,
+            });
+          } else {
+            // New user with no saved addresses: start blank until they provide an address
+            setDoorNo("");
+            setStreet("");
+            setArea("");
+            setCity("");
+            setDistrict("");
+            setPincode("");
+            setLatitude(null);
+            setLongitude(null);
+            setDistanceInfo(null);
           }
         }
       })
       .catch(() => {});
-  }, []);
+  }, [authCustomer?.id]);
 
-  // Address state
+  // Address state (starts blank for new users until they enter an address)
   const [doorNo, setDoorNo] = useState("");
   const [street, setStreet] = useState("");
   const [area, setArea] = useState("");
-  const [city, setCity] = useState("Tiruchirappalli");
-  const [district, setDistrict] = useState("Tiruchirappalli");
-  const [pincode, setPincode] = useState("620020");
+  const [city, setCity] = useState("");
+  const [district, setDistrict] = useState("");
+  const [pincode, setPincode] = useState("");
   const [latitude, setLatitude] = useState<number | null>(null);
   const [longitude, setLongitude] = useState<number | null>(null);
   const [hasGps, setHasGps] = useState(false);
   const [notes, setNotes] = useState("");
+  const [addressSavedMsg, setAddressSavedMsg] = useState<string | null>(null);
 
   // Distance validation state
   const [validatingDistance, setValidatingDistance] = useState(false);
@@ -182,20 +208,59 @@ function CheckoutContent() {
     }
   };
 
-  useEffect(() => {
-    if (deliveryType === "DELIVERY") {
-      checkDeliveryDistance({
-        lat: latitude,
-        lng: longitude,
-        hasGps,
-        doorNo,
-        street,
-        area,
-        city,
-        pincode,
-      });
+  const handleVerifyAndSaveAddress = async () => {
+    if (!doorNo.trim() || !area.trim() || !city.trim() || !pincode.trim()) {
+      setError("Please enter Door No, Area, City, and 6-digit Pincode first.");
+      return;
     }
-  }, [deliveryType, pincode, area]);
+    setError(null);
+    setAddressSavedMsg(null);
+    setValidatingDistance(true);
+    try {
+      const res = await fetch("/api/auth/customer/addresses", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          doorNo: doorNo.trim(),
+          street: street.trim(),
+          area: area.trim(),
+          city: city.trim(),
+          district: district.trim() || city.trim(),
+          pincode: pincode.trim(),
+          latitude,
+          longitude,
+          hasGps,
+        }),
+      });
+      const data = await res.json();
+      if (data.distance) {
+        setDistanceInfo(data.distance);
+        if (data.distance.customerLatitude && data.distance.customerLongitude) {
+          setLatitude(data.distance.customerLatitude);
+          setLongitude(data.distance.customerLongitude);
+        }
+      }
+      if (!res.ok) {
+        throw new Error(data.error || "Could not verify delivery address.");
+      }
+      if (data.allowed && data.address) {
+        setAddressSavedMsg("Address verified & saved to your account ✓");
+        setCustomer((prev: any) => {
+          if (!prev) return prev;
+          const existing = prev.addresses || [];
+          const alreadyThere = existing.some((a: any) => a.id === data.address.id);
+          return {
+            ...prev,
+            addresses: alreadyThere ? existing : [data.address, ...existing],
+          };
+        });
+      }
+    } catch (err: any) {
+      setError(err.message || "Failed to verify delivery distance.");
+    } finally {
+      setValidatingDistance(false);
+    }
+  };
 
   const handleProceedToPayment = async () => {
     if (!customerName || !customerPhone) {
@@ -208,11 +273,15 @@ function CheckoutContent() {
     }
 
     if (deliveryType === "DELIVERY") {
-      if (!doorNo || !area || !city) {
-        setError("Please provide your delivery house number, area, and city.");
+      if (!doorNo.trim() || !area.trim() || !city.trim() || !pincode.trim()) {
+        setError("Please enter your delivery Door No, Area, City, and Pincode.");
         return;
       }
-      if (distanceInfo && !distanceInfo.allowed) {
+      if (!distanceInfo) {
+        setError("Please click 'Verify Distance & Save Address' to check delivery eligibility first.");
+        return;
+      }
+      if (!distanceInfo.allowed) {
         setError(
           `Home delivery is available only within ${distanceInfo.maxRadiusKm} KM of Mustafa Mobile. Please switch to In-Store Pickup.`
         );
@@ -274,6 +343,46 @@ function CheckoutContent() {
     }));
     clearCart();
   };
+
+  if (authLoading && !confirmedOrder) {
+    return (
+      <div className="py-24 text-center">
+        <Loader2 className="w-8 h-8 animate-spin text-[#155EEF] mx-auto" />
+        <p className="text-xs text-slate-500 mt-2">Preparing Checkout...</p>
+      </div>
+    );
+  }
+
+  if (!authCustomer && !confirmedOrder) {
+    return (
+      <div className="max-w-md mx-auto py-16 px-4 text-center space-y-5">
+        <div className="w-16 h-16 rounded-3xl bg-[#eff4ff] text-[#155EEF] flex items-center justify-center mx-auto">
+          <User className="w-8 h-8" />
+        </div>
+        <div className="space-y-1.5">
+          <h2 className="text-xl font-black text-slate-900">Sign In to Checkout</h2>
+          <p className="text-xs text-slate-500">
+            Please sign in with your mobile number to place your order and track delivery.
+          </p>
+        </div>
+        <div className="flex flex-col sm:flex-row gap-2.5 justify-center">
+          <button
+            type="button"
+            onClick={() => openLoginModal("Sign in to complete your order checkout.")}
+            className="px-6 py-3 bg-[#155EEF] hover:bg-blue-700 text-white rounded-xl text-xs font-bold shadow-xs transition-colors"
+          >
+            Sign In / Register
+          </button>
+          <Link
+            href="/shop"
+            className="px-6 py-3 border border-slate-200 hover:bg-slate-50 text-slate-700 rounded-xl text-xs font-bold transition-colors"
+          >
+            Back to Shop
+          </Link>
+        </div>
+      </div>
+    );
+  }
 
   if (items.length === 0 && !confirmedOrder) {
     return (
@@ -554,12 +663,33 @@ function CheckoutContent() {
                   </div>
                 )}
 
-                {/* Saved Address Quick Selection */}
+                {/* Saved Address Quick Selection (Only shown when user has saved addresses) */}
                 {customer?.addresses && customer.addresses.length > 0 && (
-                  <div className="space-y-1.5 p-3.5 bg-slate-50 rounded-2xl border border-slate-200">
-                    <span className="text-[11px] font-bold text-slate-700 block">
-                      Choose from Your Saved Addresses:
-                    </span>
+                  <div className="space-y-2 p-3.5 bg-slate-50 rounded-2xl border border-slate-200">
+                    <div className="flex items-center justify-between">
+                      <span className="text-[11px] font-bold text-slate-700">
+                        Your Saved Addresses:
+                      </span>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setDoorNo("");
+                          setStreet("");
+                          setArea("");
+                          setCity("");
+                          setDistrict("");
+                          setPincode("");
+                          setLatitude(null);
+                          setLongitude(null);
+                          setHasGps(false);
+                          setDistanceInfo(null);
+                          setAddressSavedMsg(null);
+                        }}
+                        className="text-[11px] font-bold text-[#155EEF] hover:underline"
+                      >
+                        + Use New Address
+                      </button>
+                    </div>
                     <div className="flex flex-wrap gap-2">
                       {customer.addresses.map((addr: any) => (
                         <button
@@ -569,13 +699,23 @@ function CheckoutContent() {
                             setDoorNo(addr.doorNo || "");
                             setStreet(addr.street || "");
                             setArea(addr.area || "");
-                            setCity(addr.city || "Tiruchirappalli");
-                            setDistrict(addr.district || "Tiruchirappalli");
-                            setPincode(addr.pincode || "620020");
-                            if (addr.latitude && addr.longitude) {
-                              setLatitude(addr.latitude);
-                              setLongitude(addr.longitude);
-                            }
+                            setCity(addr.city || "");
+                            setDistrict(addr.district || "");
+                            setPincode(addr.pincode || "");
+                            setLatitude(addr.latitude || null);
+                            setLongitude(addr.longitude || null);
+                            setHasGps(Boolean(addr.latitude && addr.longitude));
+                            setAddressSavedMsg(null);
+                            checkDeliveryDistance({
+                              lat: addr.latitude,
+                              lng: addr.longitude,
+                              hasGps: Boolean(addr.latitude && addr.longitude),
+                              doorNo: addr.doorNo,
+                              street: addr.street,
+                              area: addr.area,
+                              city: addr.city,
+                              pincode: addr.pincode,
+                            });
                           }}
                           className="px-3 py-1.5 rounded-xl border border-blue-200 bg-white hover:bg-blue-50 text-xs font-bold text-[#155EEF] flex items-center gap-1.5 shadow-xs transition-colors"
                         >
@@ -595,7 +735,10 @@ function CheckoutContent() {
                       required
                       placeholder="e.g. 104, Sunrise Heights"
                       value={doorNo}
-                      onChange={(e) => setDoorNo(e.target.value)}
+                      onChange={(e) => {
+                        setDoorNo(e.target.value);
+                        setAddressSavedMsg(null);
+                      }}
                       className="w-full px-4 py-2.5 rounded-xl border border-slate-300 text-xs text-slate-900 focus:outline-none focus:ring-2 focus:ring-[#155EEF] shadow-xs"
                     />
                   </div>
@@ -606,7 +749,11 @@ function CheckoutContent() {
                       required
                       placeholder="e.g. Cantonment, Thillai Nagar"
                       value={area}
-                      onChange={(e) => setArea(e.target.value)}
+                      onChange={(e) => {
+                        setArea(e.target.value);
+                        setDistanceInfo(null);
+                        setAddressSavedMsg(null);
+                      }}
                       className="w-full px-4 py-2.5 rounded-xl border border-slate-300 text-xs text-slate-900 focus:outline-none focus:ring-2 focus:ring-[#155EEF] shadow-xs"
                     />
                   </div>
@@ -615,8 +762,13 @@ function CheckoutContent() {
                     <input
                       type="text"
                       required
+                      placeholder="e.g. Tiruchirappalli"
                       value={city}
-                      onChange={(e) => setCity(e.target.value)}
+                      onChange={(e) => {
+                        setCity(e.target.value);
+                        setDistanceInfo(null);
+                        setAddressSavedMsg(null);
+                      }}
                       className="w-full px-4 py-2.5 rounded-xl border border-slate-300 text-xs text-slate-900 focus:outline-none focus:ring-2 focus:ring-[#155EEF] shadow-xs"
                     />
                   </div>
@@ -624,13 +776,46 @@ function CheckoutContent() {
                     <label className="block text-xs font-bold text-slate-700 mb-1">Pincode *</label>
                     <input
                       type="text"
+                      inputMode="numeric"
                       maxLength={6}
                       required
+                      placeholder="e.g. 620020"
                       value={pincode}
-                      onChange={(e) => setPincode(e.target.value)}
+                      onChange={(e) => {
+                        setPincode(e.target.value.replace(/\D/g, "").slice(0, 6));
+                        setDistanceInfo(null);
+                        setAddressSavedMsg(null);
+                      }}
                       className="w-full px-4 py-2.5 rounded-xl border border-slate-300 text-xs text-slate-900 focus:outline-none focus:ring-2 focus:ring-[#155EEF] shadow-xs"
                     />
                   </div>
+                </div>
+
+                {/* Verify Distance & Save Address CTA */}
+                <div className="pt-1 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
+                  <button
+                    type="button"
+                    onClick={handleVerifyAndSaveAddress}
+                    disabled={validatingDistance}
+                    className="px-5 py-2.5 rounded-xl bg-[#101828] hover:bg-[#155EEF] text-white font-bold text-xs shadow-xs flex items-center justify-center gap-2 transition-colors disabled:opacity-50"
+                  >
+                    {validatingDistance ? (
+                      <>
+                        <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                        <span>Checking Shop Distance...</span>
+                      </>
+                    ) : (
+                      <>
+                        <MapPin className="w-3.5 h-3.5" />
+                        <span>Check Distance &amp; Save Address</span>
+                      </>
+                    )}
+                  </button>
+                  {addressSavedMsg && (
+                    <span className="text-xs font-bold text-emerald-700">
+                      {addressSavedMsg}
+                    </span>
+                  )}
                 </div>
               </div>
             )}
@@ -678,7 +863,7 @@ function CheckoutContent() {
             <button
               type="button"
               onClick={handleProceedToPayment}
-              disabled={isSubmitting || (deliveryType === "DELIVERY" && distanceInfo && !distanceInfo.allowed)}
+              disabled={isSubmitting || (deliveryType === "DELIVERY" && (!distanceInfo || !distanceInfo.allowed))}
               className="w-full py-3.5 rounded-xl bg-[#155EEF] hover:bg-blue-700 text-white font-bold text-xs shadow-xs transition-colors flex items-center justify-center gap-2 disabled:opacity-50"
             >
               {isSubmitting ? (
@@ -693,6 +878,11 @@ function CheckoutContent() {
                 </>
               )}
             </button>
+            {deliveryType === "DELIVERY" && !distanceInfo && (
+              <p className="text-[11px] text-center text-amber-700 font-medium">
+                Enter your address and click &ldquo;Check Distance &amp; Save Address&rdquo; to continue to payment.
+              </p>
+            )}
           </div>
         </div>
       </div>

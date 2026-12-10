@@ -4,38 +4,86 @@ import { signCustomerToken } from "@/lib/auth";
 
 export async function POST(req: Request) {
   try {
-    const { phone, name, email } = await req.json();
+    const { phone, name, email, mode = "AUTO" } = await req.json();
 
-    if (!phone || phone.trim().length < 10) {
+    const cleanedPhone = (phone || "").trim().replace(/\D/g, "").slice(-10);
+    if (cleanedPhone.length !== 10) {
       return NextResponse.json(
         { error: "A valid 10-digit mobile number is required" },
         { status: 400 }
       );
     }
 
-    const cleanedPhone = phone.trim().replace(/\D/g, "").slice(-10);
+    const cleanName = name?.trim() || "";
+    const cleanEmail = email?.trim().toLowerCase() || null;
 
-    // Upsert customer
-    let customer = await prisma.customer.findFirst({
-      where: { phone: cleanedPhone },
-    });
+    let customer = null;
+    let isNewAccount = false;
 
-    if (!customer) {
-      customer = await prisma.customer.create({
-        data: {
-          phone: cleanedPhone,
-          name: name?.trim() || `Customer ${cleanedPhone.slice(-4)}`,
-          email: email?.trim().toLowerCase() || null,
-        },
-      });
-    } else if (name || email) {
-      customer = await prisma.customer.update({
-        where: { id: customer.id },
-        data: {
-          name: name ? name.trim() : customer.name,
-          email: email ? email.trim().toLowerCase() : customer.email,
-        },
-      });
+    if (mode === "SIGNIN") {
+      // Sign In: match by phone + name (if provided), otherwise phone
+      if (cleanName) {
+        customer = await prisma.customer.findFirst({
+          where: {
+            phone: cleanedPhone,
+            name: { equals: cleanName, mode: "insensitive" },
+          },
+        });
+      }
+      if (!customer && !cleanName) {
+        customer = await prisma.customer.findFirst({
+          where: { phone: cleanedPhone },
+          orderBy: { createdAt: "desc" },
+        });
+      }
+
+      if (!customer) {
+        return NextResponse.json(
+          {
+            error: cleanName
+              ? "No account found with that name and mobile number. Please switch to Sign Up."
+              : "No account found for this mobile number. Please switch to Sign Up.",
+          },
+          { status: 404 }
+        );
+      }
+    } else {
+      // SIGNUP or AUTO: if both number & name already exist, log in; otherwise create a new account
+      if (cleanName) {
+        customer = await prisma.customer.findFirst({
+          where: {
+            phone: cleanedPhone,
+            name: { equals: cleanName, mode: "insensitive" },
+          },
+        });
+      } else {
+        customer = await prisma.customer.findFirst({
+          where: { phone: cleanedPhone },
+          orderBy: { createdAt: "desc" },
+        });
+      }
+
+      if (!customer) {
+        if (mode === "SIGNUP" && !cleanName) {
+          return NextResponse.json(
+            { error: "Full name is required to create a new account." },
+            { status: 400 }
+          );
+        }
+        customer = await prisma.customer.create({
+          data: {
+            phone: cleanedPhone,
+            name: cleanName || `Customer ${cleanedPhone.slice(-4)}`,
+            email: cleanEmail,
+          },
+        });
+        isNewAccount = true;
+      } else if (cleanEmail && !customer.email) {
+        customer = await prisma.customer.update({
+          where: { id: customer.id },
+          data: { email: cleanEmail },
+        });
+      }
     }
 
     const token = signCustomerToken({
@@ -47,6 +95,7 @@ export async function POST(req: Request) {
 
     const response = NextResponse.json({
       success: true,
+      isNewAccount,
       customer: {
         id: customer.id,
         name: customer.name,

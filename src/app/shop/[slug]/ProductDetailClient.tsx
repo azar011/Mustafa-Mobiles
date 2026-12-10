@@ -4,7 +4,7 @@ import React, { useState } from "react";
 import { useCart } from "@/context/CartContext";
 import { formatINR } from "@/lib/utils";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
+import { ShopProductCard } from "@/components/ShopProductCard";
 import {
   ShoppingBag,
   Truck,
@@ -17,30 +17,39 @@ import {
   MapPin,
 } from "lucide-react";
 
-export default function ProductDetailClient({ product }: { product: any }) {
-  const router = useRouter();
-  const { addToCart } = useCart();
+export default function ProductDetailClient({
+  product,
+  relatedProducts = [],
+}: {
+  product: any;
+  relatedProducts?: any[];
+}) {
+  const { items, addToCart, buyNow } = useCart();
   const [selectedImage, setSelectedImage] = useState(
     product.images?.[0]?.url || "https://images.unsplash.com/photo-1598327105666-5b89351aff97?w=800&auto=format&fit=crop&q=80"
   );
   const [quantity, setQuantity] = useState(1);
   const [added, setAdded] = useState(false);
 
+  const inCartItem = items.find((i) => i.productId === product.id);
+  const savings = Math.max(0, (product.originalPrice || 0) - product.sellingPrice);
+
   const handleAddToCart = () => {
-    addToCart(product, quantity);
-    setAdded(true);
-    setTimeout(() => setAdded(false), 2500);
+    const ok = addToCart(product, quantity);
+    if (ok) {
+      setAdded(true);
+      setTimeout(() => setAdded(false), 2500);
+    }
   };
 
   const handleBuyNow = () => {
-    addToCart(product, quantity);
-    router.push("/cart");
+    buyNow(product, quantity);
   };
 
   const specs = typeof product.specifications === "object" ? product.specifications : {};
 
   return (
-    <div className="space-y-12">
+    <div className="space-y-10 sm:space-y-12 pb-20 lg:pb-0">
       {/* Breadcrumb */}
       <nav className="text-xs text-slate-500 flex items-center gap-2">
         <Link href="/" className="hover:text-slate-900">Home</Link>
@@ -106,18 +115,25 @@ export default function ProductDetailClient({ product }: { product: any }) {
           </div>
 
           {/* Pricing */}
-          <div className="flex items-baseline gap-3 p-4 bg-slate-50 rounded-2xl border border-slate-200">
-            <span className="text-3xl font-black text-slate-900">
-              {formatINR(product.sellingPrice)}
-            </span>
-            {product.originalPrice > product.sellingPrice && (
-              <span className="text-base text-slate-400 line-through">
-                {formatINR(product.originalPrice)}
+          <div className="flex flex-wrap items-center justify-between gap-2 p-4 bg-slate-50 rounded-2xl border border-slate-200">
+            <div className="flex items-baseline gap-2.5 flex-wrap">
+              <span className="text-2xl sm:text-3xl font-black text-slate-900">
+                {formatINR(product.sellingPrice)}
               </span>
-            )}
-            <span className="text-xs font-semibold text-emerald-600 ml-auto flex items-center gap-1">
+              {product.originalPrice > product.sellingPrice && (
+                <span className="text-sm sm:text-base text-slate-400 line-through">
+                  {formatINR(product.originalPrice)}
+                </span>
+              )}
+              {savings > 0 && (
+                <span className="px-2 py-0.5 rounded-md bg-emerald-100 text-emerald-800 text-[11px] font-black">
+                  Save {formatINR(savings)}
+                </span>
+              )}
+            </div>
+            <span className="text-xs font-semibold text-emerald-600 flex items-center gap-1">
               <CheckCircle2 className="w-4 h-4" />
-              Inclusive of all taxes
+              Inclusive of taxes
             </span>
           </div>
 
@@ -168,15 +184,25 @@ export default function ProductDetailClient({ product }: { product: any }) {
             </div>
 
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-              <button
-                type="button"
-                onClick={handleAddToCart}
-                disabled={product.stock <= 0}
-                className="py-3.5 px-6 rounded-xl border-2 border-slate-900 text-slate-900 hover:bg-slate-900 hover:text-white font-bold text-sm transition-all flex items-center justify-center gap-2 active:scale-95 disabled:opacity-50"
-              >
-                <ShoppingBag className="w-4 h-4" />
-                <span>{added ? "Added to Cart ✓" : "Add to Cart"}</span>
-              </button>
+              {inCartItem ? (
+                <Link
+                  href="/cart"
+                  className="py-3.5 px-6 rounded-xl border-2 border-[#155EEF] bg-[#eff4ff] text-[#155EEF] hover:bg-blue-100 font-bold text-sm transition-all flex items-center justify-center gap-2"
+                >
+                  <ShoppingBag className="w-4 h-4" />
+                  <span>In Cart ({inCartItem.quantity}) • View Cart</span>
+                </Link>
+              ) : (
+                <button
+                  type="button"
+                  onClick={handleAddToCart}
+                  disabled={product.stock <= 0}
+                  className="py-3.5 px-6 rounded-xl border-2 border-slate-900 text-slate-900 hover:bg-slate-900 hover:text-white font-bold text-sm transition-all flex items-center justify-center gap-2 active:scale-95 disabled:opacity-50"
+                >
+                  <ShoppingBag className="w-4 h-4" />
+                  <span>{added ? "Added to Cart ✓" : "Add to Cart"}</span>
+                </button>
+              )}
 
               <button
                 type="button"
@@ -244,6 +270,60 @@ export default function ProductDetailClient({ product }: { product: any }) {
           </div>
         </div>
       )}
+      {/* Related Products ("You Might Also Like") */}
+      {relatedProducts.length > 0 && (
+        <div className="space-y-4">
+          <div className="flex items-center justify-between">
+            <h3 className="text-lg sm:text-xl font-black text-slate-900">
+              You Might Also Like
+            </h3>
+            <Link
+              href={`/shop?category=${product.category.slug}`}
+              className="text-xs font-bold text-[#155EEF] hover:underline flex items-center gap-1"
+            >
+              <span>View All</span>
+              <ArrowRight className="w-3.5 h-3.5" />
+            </Link>
+          </div>
+          <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-5">
+            {relatedProducts.map((rp) => (
+              <ShopProductCard key={rp.id} product={rp} />
+            ))}
+          </div>
+        </div>
+      )}
+
+      {/* Mobile Sticky Bottom Action Bar (above MobileBottomNav) */}
+      <div className="lg:hidden fixed bottom-16 inset-x-0 z-30 bg-white/95 backdrop-blur-md border-t border-slate-200 px-3 py-2.5 flex items-center gap-2.5 shadow-[0_-4px_20px_rgba(0,0,0,0.06)]">
+        {inCartItem ? (
+          <Link
+            href="/cart"
+            className="flex-1 py-3 px-3 rounded-xl border-2 border-[#155EEF] bg-[#eff4ff] text-[#155EEF] font-bold text-xs flex items-center justify-center gap-1.5"
+          >
+            <ShoppingBag className="w-4 h-4" />
+            <span>View Cart ({inCartItem.quantity})</span>
+          </Link>
+        ) : (
+          <button
+            type="button"
+            onClick={handleAddToCart}
+            disabled={product.stock <= 0}
+            className="flex-1 py-3 px-3 rounded-xl border-2 border-[#101828] text-[#101828] font-bold text-xs flex items-center justify-center gap-1.5 disabled:opacity-50 active:scale-[0.98]"
+          >
+            <ShoppingBag className="w-4 h-4" />
+            <span>{added ? "Added ✓" : "Add to Cart"}</span>
+          </button>
+        )}
+        <button
+          type="button"
+          onClick={handleBuyNow}
+          disabled={product.stock <= 0}
+          className="flex-1 py-3 px-3 rounded-xl bg-[#155EEF] text-white font-bold text-xs shadow-sm flex items-center justify-center gap-1.5 disabled:opacity-50 active:scale-[0.98]"
+        >
+          <span>Buy Now • {formatINR(product.sellingPrice)}</span>
+          <ArrowRight className="w-3.5 h-3.5" />
+        </button>
+      </div>
     </div>
   );
 }

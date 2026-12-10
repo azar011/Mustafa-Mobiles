@@ -29,12 +29,17 @@ export function Header() {
   const [customer, setCustomer] = useState<any>(null);
 
   useEffect(() => {
-    fetch("/api/auth/customer/me")
-      .then((res) => res.json())
-      .then((data) => {
-        if (data.customer) setCustomer(data.customer);
-      })
-      .catch(() => {});
+    const syncCustomer = () => {
+      fetch("/api/auth/customer/me")
+        .then((res) => res.json())
+        .then((data) => {
+          setCustomer(data?.customer || null);
+        })
+        .catch(() => setCustomer(null));
+    };
+    syncCustomer();
+    window.addEventListener("mm-auth-changed", syncCustomer);
+    return () => window.removeEventListener("mm-auth-changed", syncCustomer);
   }, [pathname]);
 
   const navLinks = [

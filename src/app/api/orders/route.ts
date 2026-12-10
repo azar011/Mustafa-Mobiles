@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
+import { getAuthenticatedCustomer } from "@/lib/auth";
 import { validateServiceDistance, getShopSettings } from "@/lib/distance";
 import { generateOrderNumber } from "@/lib/utils";
 import { createPaymentOrder } from "@/lib/payment";
@@ -72,6 +73,7 @@ export async function POST(req: Request) {
 
     const shop = await getShopSettings();
     const cleanedPhone = customerPhone.trim().replace(/\D/g, "").slice(-10);
+    const customerSession = await getAuthenticatedCustomer();
 
     // 1. Stock validation & price calculation
     let subtotal = 0;
@@ -173,10 +175,19 @@ export async function POST(req: Request) {
 
     // 4. Database Transaction
     const order = await prisma.$transaction(async (tx) => {
-      // Find or create customer
-      let customer = await tx.customer.findFirst({
-        where: { phone: cleanedPhone },
-      });
+      // Prefer authenticated customer account so orders & addresses stay scoped to that user
+      let customer = customerSession
+        ? await tx.customer.findUnique({ where: { id: customerSession.customerId } })
+        : null;
+
+      if (!customer) {
+        customer = await tx.customer.findFirst({
+          where: {
+            phone: cleanedPhone,
+            name: { equals: customerName.trim(), mode: "insensitive" },
+          },
+        });
+      }
 
       if (!customer) {
         customer = await tx.customer.create({
@@ -188,23 +199,39 @@ export async function POST(req: Request) {
         });
       }
 
-      // Address record
-      const address = await tx.address.create({
-        data: {
+      // Reuse matching saved address or create a new one
+      const cleanDoor = (doorNo || "Shop Pickup").trim();
+      const cleanArea = (area || "Tiruchirappalli").trim();
+      const cleanCity = (city || "Tiruchirappalli").trim();
+      const cleanPin = (pincode || "620020").trim();
+
+      let address = await tx.address.findFirst({
+        where: {
           customerId: customer.id,
-          doorNo: doorNo || "Shop Pickup",
-          street: street || "N/A",
-          area: area || "Tiruchirappalli",
-          city: city || "Tiruchirappalli",
-          district: district || "Tiruchirappalli",
-          state: state || "Tamil Nadu",
-          pincode: pincode || "620020",
-          landmark: landmark || null,
-          latitude: customerCoords.lat || shop.latitude,
-          longitude: customerCoords.lng || shop.longitude,
-          formatted: `${doorNo || ""}, ${street || ""}, ${area || ""}, ${city || ""} - ${pincode || ""}`,
+          doorNo: { equals: cleanDoor, mode: "insensitive" },
+          area: { equals: cleanArea, mode: "insensitive" },
+          pincode: cleanPin,
         },
       });
+
+      if (!address) {
+        address = await tx.address.create({
+          data: {
+            customerId: customer.id,
+            doorNo: cleanDoor,
+            street: street?.trim() || "N/A",
+            area: cleanArea,
+            city: cleanCity,
+            district: district?.trim() || cleanCity,
+            state: state || "Tamil Nadu",
+            pincode: cleanPin,
+            landmark: landmark || null,
+            latitude: customerCoords.lat || shop.latitude,
+            longitude: customerCoords.lng || shop.longitude,
+            formatted: `${cleanDoor}, ${street ? `${street}, ` : ""}${cleanArea}, ${cleanCity} - ${cleanPin}`,
+          },
+        });
+      }
 
       // Create Product Order
       const newOrder = await tx.productOrder.create({
