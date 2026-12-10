@@ -24,7 +24,6 @@ import {
   ExternalLink,
   Shield,
   Layers,
-  MessageSquare,
 } from "lucide-react";
 
 export default function AdminLayout({ children }: { children: React.ReactNode }) {
@@ -33,22 +32,6 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
   const [admin, setAdmin] = useState<any>(null);
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const [globalSearch, setGlobalSearch] = useState("");
-  const [chatUnread, setChatUnread] = useState(0);
-
-  useEffect(() => {
-    if (pathname === "/admin/login") return;
-    const fetchUnread = () => {
-      fetch("/api/chat/conversations")
-        .then((r) => r.json())
-        .then((d) => {
-          if (d.totalUnread !== undefined) setChatUnread(d.totalUnread);
-        })
-        .catch(() => {});
-    };
-    fetchUnread();
-    const interval = setInterval(fetchUnread, 10000);
-    return () => clearInterval(interval);
-  }, [pathname]);
 
   useEffect(() => {
     if (pathname === "/admin/login") return;
@@ -85,12 +68,6 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
     { name: "2. Pickup Dispatch", href: "/admin/pickup", icon: Truck, badge: "Step 2" },
     { name: "3. Service & Repairs", href: "/admin/repairs", icon: Wrench, badge: "Step 3" },
     { name: "4. Return Delivery", href: "/admin/delivery", icon: MapPin, badge: "Step 4" },
-    {
-      name: "Customer Chat",
-      href: "/admin/chat",
-      icon: MessageSquare,
-      badge: chatUnread > 0 ? `${chatUnread} new` : "Live",
-    },
     { name: "Repair Services", href: "/admin/services", icon: Layers, badge: "Catalog" },
     { name: "Product Orders", href: "/admin/orders", icon: ShoppingBag },
     { name: "Products", href: "/admin/products", icon: Smartphone },

@@ -63,3 +63,19 @@ export function buildWhatsAppSupportUrl({
 
   return `https://wa.me/${target}?text=${encodeURIComponent(lines.join("\n"))}`;
 }
+
+/**
+ * Builds a WhatsApp link for admin/staff to message a customer directly.
+ */
+export function buildCustomerWhatsAppUrl(
+  customerPhone?: string | null,
+  prefillMessage?: string | null
+): string | null {
+  const digits = (customerPhone || "").replace(/\D/g, "");
+  if (!digits) return null;
+  const target = normalizeWhatsAppNumber(digits.slice(-10));
+  const text = (prefillMessage || "").trim();
+  return text
+    ? `https://wa.me/${target}?text=${encodeURIComponent(text)}`
+    : `https://wa.me/${target}`;
+}

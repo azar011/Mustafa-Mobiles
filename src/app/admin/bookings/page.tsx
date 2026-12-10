@@ -27,10 +27,17 @@ import {
   AlertCircle,
   Copy,
   Smartphone,
-  MessageSquare,
   RotateCcw,
 } from "lucide-react";
 import ResetOperationalDataModal from "@/components/admin/ResetOperationalDataModal";
+import { WhatsAppIcon } from "@/components/WhatsAppIcon";
+import { buildCustomerWhatsAppUrl } from "@/lib/whatsapp";
+
+const getBookingWhatsAppHref = (booking: any) =>
+  buildCustomerWhatsAppUrl(
+    booking?.customer?.phone,
+    `Hello ${booking?.customer?.name || "Customer"}, this is Mustafa Mobiles regarding your service booking #${booking?.bookingNumber || ""} (${[booking?.brand, booking?.model].filter(Boolean).join(" ") || "Mobile"}).`
+  );
 
 // Exactly requested 4-Stage Owner Process Workflow
 const OWNER_WORKFLOW_STAGES = [
@@ -769,14 +776,18 @@ export default function AdminBookingsPage() {
                       </button>
                     )}
 
-                    <Link
-                      href={`/admin/chat?customerId=${b.customerId}&bookingId=${b.id}`}
-                      className="py-2.5 px-3 rounded-xl border border-blue-200 bg-blue-50/70 hover:bg-blue-100 text-[#155EEF] font-bold text-xs flex items-center justify-center gap-1 active:scale-95"
-                      title="Chat with Customer"
-                    >
-                      <MessageSquare className="w-3.5 h-3.5" />
-                      <span>Chat</span>
-                    </Link>
+                    {getBookingWhatsAppHref(b) && (
+                      <a
+                        href={getBookingWhatsAppHref(b)!}
+                        target="_blank"
+                        rel="noreferrer"
+                        className="py-2.5 px-3 rounded-xl border border-emerald-200 bg-emerald-50 hover:bg-emerald-100 text-emerald-700 font-bold text-xs flex items-center justify-center gap-1 active:scale-95"
+                        title="Chat with Customer on WhatsApp"
+                      >
+                        <WhatsAppIcon className="w-3.5 h-3.5" />
+                        <span>WhatsApp</span>
+                      </a>
+                    )}
 
                     {b.status === "CANCELLED" && b.pickupFeePaid && (() => {
                       const pmt = (b.payments || []).find((p: any) => p.paymentType === "PICKUP_FEE" || p.amount === b.pickupFee);
@@ -961,15 +972,19 @@ export default function AdminBookingsPage() {
                             </button>
                           )}
 
-                          <Link
-                            href={`/admin/chat?customerId=${b.customerId}&bookingId=${b.id}`}
-                            onClick={(e) => e.stopPropagation()}
-                            className="px-2.5 py-1.5 rounded-lg border border-blue-200 bg-blue-50/70 hover:bg-blue-100 text-[#155EEF] font-bold text-xs flex items-center gap-1 shadow-2xs"
-                            title="Chat with Customer"
-                          >
-                            <MessageSquare className="w-3.5 h-3.5" />
-                            <span>Chat</span>
-                          </Link>
+                          {getBookingWhatsAppHref(b) && (
+                            <a
+                              href={getBookingWhatsAppHref(b)!}
+                              target="_blank"
+                              rel="noreferrer"
+                              onClick={(e) => e.stopPropagation()}
+                              className="px-2.5 py-1.5 rounded-lg border border-emerald-200 bg-emerald-50 hover:bg-emerald-100 text-emerald-700 font-bold text-xs flex items-center gap-1 shadow-2xs"
+                              title="Chat with Customer on WhatsApp"
+                            >
+                              <WhatsAppIcon className="w-3.5 h-3.5" />
+                              <span>WhatsApp</span>
+                            </a>
+                          )}
 
                           {b.status === "CANCELLED" && b.pickupFeePaid && (() => {
                             const pmt = (b.payments || []).find((p: any) => p.paymentType === "PICKUP_FEE" || p.amount === b.pickupFee);
@@ -1058,15 +1073,19 @@ export default function AdminBookingsPage() {
                       <Phone className="w-3.5 h-3.5" />
                       <span>{selectedBooking.customer?.phone}</span>
                     </a>
-                    <div className="pt-1.5 flex items-center gap-2">
-                      <Link
-                        href={`/admin/chat?customerId=${selectedBooking.customerId}&bookingId=${selectedBooking.id}`}
-                        className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-[#155EEF] hover:bg-[#0040C1] text-white font-bold text-xs shadow-xs transition-colors"
-                      >
-                        <MessageSquare className="w-3.5 h-3.5" />
-                        <span>Chat with Customer</span>
-                      </Link>
-                    </div>
+                    {getBookingWhatsAppHref(selectedBooking) && (
+                      <div className="pt-1.5 flex items-center gap-2">
+                        <a
+                          href={getBookingWhatsAppHref(selectedBooking)!}
+                          target="_blank"
+                          rel="noreferrer"
+                          className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-[#25D366] hover:bg-[#1ebe5d] text-white font-bold text-xs shadow-xs transition-colors"
+                        >
+                          <WhatsAppIcon className="w-3.5 h-3.5" />
+                          <span>WhatsApp Customer</span>
+                        </a>
+                      </div>
+                    )}
                   </div>
                   <div className="pt-2 border-t border-slate-200 space-y-1">
                     <span className="text-slate-400 font-medium">Pickup Address:</span>
