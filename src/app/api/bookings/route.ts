@@ -92,10 +92,10 @@ export async function POST(req: Request) {
       verificationToken,
     } = body;
 
-    // 1. Validation
-    if (!customerName || !customerPhone || !serviceCategoryId || !brand || !model || !doorNo || !area || !city) {
+    // 1. Validation (model is optional for users who only know the brand)
+    if (!customerName || !customerPhone || !serviceCategoryId || !brand || !doorNo || !area || !city) {
       return NextResponse.json(
-        { error: "Please fill in all required customer, device, and address fields." },
+        { error: "Please fill in all required customer, brand, and address fields." },
         { status: 400 }
       );
     }
@@ -221,8 +221,8 @@ export async function POST(req: Request) {
           customerId: customer.id,
           addressId: address.id,
           serviceCategoryId,
-          brand,
-          model,
+          brand: brand.trim(),
+          model: (model || "").trim(),
           problemCategory: problemCategory || "General Problem",
           problemDescription: problemDescription || "No specific details provided",
           status: "PICKUP_REQUESTED",
@@ -258,7 +258,7 @@ export async function POST(req: Request) {
         data: {
           customerId: customer.id,
           title: "Pickup Request Submitted",
-          message: `Your pickup request (${bookingNumber}) for ${brand} ${model} was sent to Mustafa Mobiles. Admin will call +91 ${cleanedPhone} shortly to confirm.`,
+          message: `Your pickup request (${bookingNumber}) for ${brand.trim()}${model?.trim() ? ` ${model.trim()}` : ""} was sent to Mustafa Mobiles. Admin will call +91 ${cleanedPhone} shortly to confirm.`,
           type: "BOOKING_UPDATE",
           payload: { bookingId: newBooking.id, bookingNumber },
         },

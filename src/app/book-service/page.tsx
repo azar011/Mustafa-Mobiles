@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState, useEffect } from "react";
+import React, { useState, useEffect, useRef } from "react";
 import Link from "next/link";
 import { formatINR } from "@/lib/utils";
 import { getServiceImage } from "@/lib/images";
@@ -40,6 +40,8 @@ const PROBLEM_CATEGORIES = [
   { id: "water-damage", name: "Water Damage / Liquid Spill", slug: "water-damage" },
   { id: "other-issues", name: "Other Problem / Diagnostics", slug: "other-issues" },
 ];
+
+const BOOK_SERVICE_DRAFT_KEY = "mm_book_service_draft";
 
 export default function BookServicePage() {
   const [step, setStep] = useState<1 | 2 | 3 | 4 | 5 | 6>(1);
@@ -88,16 +90,54 @@ export default function BookServicePage() {
   // Step 6: Confirmed Booking State
   const [confirmedBooking, setConfirmedBooking] = useState<any>(null);
   const [error, setError] = useState<string | null>(null);
+  const [draftHydrated, setDraftHydrated] = useState(false);
+  const hasRestoredDraftRef = useRef(false);
 
-  // Load services and shop settings on mount
+  // Restore in-tab draft from sessionStorage first (survives calls, app switches, back/forth; clears on tab close)
   useEffect(() => {
+    let restored: any = null;
+    try {
+      const raw = sessionStorage.getItem(BOOK_SERVICE_DRAFT_KEY);
+      if (raw) {
+        restored = JSON.parse(raw);
+        if (restored && typeof restored === "object") {
+          hasRestoredDraftRef.current = true;
+          if (restored.step) setStep(restored.step);
+          if (typeof restored.brand === "string") setBrand(restored.brand);
+          if (typeof restored.model === "string") setModel(restored.model);
+          if (typeof restored.deviceType === "string") setDeviceType(restored.deviceType);
+          if (typeof restored.selectedProblem === "string") setSelectedProblem(restored.selectedProblem);
+          if (typeof restored.selectedServiceId === "string") setSelectedServiceId(restored.selectedServiceId);
+          if (typeof restored.problemDescription === "string") setProblemDescription(restored.problemDescription);
+          if (Array.isArray(restored.deviceImageUrls)) setDeviceImageUrls(restored.deviceImageUrls);
+          if (typeof restored.customerName === "string") setCustomerName(restored.customerName);
+          if (typeof restored.customerPhone === "string") setCustomerPhone(restored.customerPhone);
+          if (typeof restored.customerEmail === "string") setCustomerEmail(restored.customerEmail);
+          if (typeof restored.doorNo === "string") setDoorNo(restored.doorNo);
+          if (typeof restored.street === "string") setStreet(restored.street);
+          if (typeof restored.area === "string") setArea(restored.area);
+          if (typeof restored.city === "string") setCity(restored.city);
+          if (typeof restored.pincode === "string") setPincode(restored.pincode);
+          if (typeof restored.landmark === "string") setLandmark(restored.landmark);
+          if (typeof restored.latitude === "number") setLatitude(restored.latitude);
+          if (typeof restored.longitude === "number") setLongitude(restored.longitude);
+          if (typeof restored.hasGps === "boolean") setHasGps(restored.hasGps);
+          if (restored.distanceResult) setDistanceResult(restored.distanceResult);
+          if (restored.confirmedBooking) setConfirmedBooking(restored.confirmedBooking);
+        }
+      }
+    } catch {}
+    setDraftHydrated(true);
+
     fetch("/api/services")
       .then((res) => res.json())
       .then((data) => {
         if (data.services && data.services.length > 0) {
           setDbServices(data.services);
-          setSelectedServiceId(data.services[0].id);
-          setSelectedProblem(data.services[0].name);
+          if (!restored?.selectedServiceId) {
+            setSelectedServiceId(data.services[0].id);
+            setSelectedProblem(data.services[0].name);
+          }
         }
       })
       .catch(() => {});
@@ -111,35 +151,108 @@ export default function BookServicePage() {
       })
       .catch(() => {});
 
-    // Fetch logged-in customer for auto-fill & verified status
+    // Fetch logged-in customer; only pre-fill fields that weren't already restored from draft
     fetch("/api/auth/customer/me")
       .then((res) => res.json())
       .then((data) => {
         if (data.customer) {
           setCustomer(data.customer);
-          setCustomerName(data.customer.name || "");
-          setCustomerPhone(data.customer.phone || "");
-          setCustomerEmail(data.customer.email || "");
+          if (!restored?.customerName) setCustomerName((prev) => prev || data.customer.name || "");
+          if (!restored?.customerPhone) setCustomerPhone((prev) => prev || data.customer.phone || "");
+          if (!restored?.customerEmail) setCustomerEmail((prev) => prev || data.customer.email || "");
 
-          if (data.customer.addresses && data.customer.addresses.length > 0) {
+          if (data.customer.addresses && data.customer.addresses.length > 0 && !restored?.doorNo) {
             const defAddr =
               data.customer.addresses.find((a: any) => a.isDefault) ||
               data.customer.addresses[0];
-            setDoorNo(defAddr.doorNo || "");
-            setStreet(defAddr.street || "");
-            setArea(defAddr.area || "");
-            setCity(defAddr.city || "Tiruchirappalli");
-            setPincode(defAddr.pincode || "620020");
-            setLandmark(defAddr.landmark || "");
+            setDoorNo((prev) => prev || defAddr.doorNo || "");
+            setStreet((prev) => prev || defAddr.street || "");
+            setArea((prev) => prev || defAddr.area || "");
+            setCity((prev) => prev || defAddr.city || "Tiruchirappalli");
+            setPincode((prev) => prev || defAddr.pincode || "620020");
+            setLandmark((prev) => prev || defAddr.landmark || "");
             if (defAddr.latitude && defAddr.longitude) {
-              setLatitude(defAddr.latitude);
-              setLongitude(defAddr.longitude);
+              setLatitude((prev) => prev ?? defAddr.latitude);
+              setLongitude((prev) => prev ?? defAddr.longitude);
             }
           }
         }
       })
       .catch(() => {});
   }, []);
+
+  // Save draft to sessionStorage whenever any booking state changes
+  useEffect(() => {
+    if (!draftHydrated) return;
+    try {
+      sessionStorage.setItem(
+        BOOK_SERVICE_DRAFT_KEY,
+        JSON.stringify({
+          step,
+          brand,
+          model,
+          deviceType,
+          selectedProblem,
+          selectedServiceId,
+          problemDescription,
+          deviceImageUrls,
+          customerName,
+          customerPhone,
+          customerEmail,
+          doorNo,
+          street,
+          area,
+          city,
+          pincode,
+          landmark,
+          latitude,
+          longitude,
+          hasGps,
+          distanceResult,
+          confirmedBooking,
+        })
+      );
+    } catch {}
+  }, [
+    draftHydrated,
+    step,
+    brand,
+    model,
+    deviceType,
+    selectedProblem,
+    selectedServiceId,
+    problemDescription,
+    deviceImageUrls,
+    customerName,
+    customerPhone,
+    customerEmail,
+    doorNo,
+    street,
+    area,
+    city,
+    pincode,
+    landmark,
+    latitude,
+    longitude,
+    hasGps,
+    distanceResult,
+    confirmedBooking,
+  ]);
+
+  const handleResetBookingDraft = () => {
+    try {
+      sessionStorage.removeItem(BOOK_SERVICE_DRAFT_KEY);
+    } catch {}
+    setStep(1);
+    setBrand("");
+    setModel("");
+    setDeviceType("Smartphone");
+    setProblemDescription("");
+    setDeviceImageUrls([]);
+    setDistanceResult(null);
+    setConfirmedBooking(null);
+    setError(null);
+  };
 
   // GPS Auto-detect
   const handleGetLocation = () => {
@@ -384,7 +497,7 @@ export default function BookServicePage() {
             <div>
               <h2 className="text-xl font-black text-[#101828]">Step 1: Select Your Device</h2>
               <p className="text-xs text-[#667085]">
-                Provide your mobile brand, model, and device type.
+                Provide your mobile brand and device type (model is optional).
               </p>
             </div>
             <span className="text-xs font-mono font-bold text-[#155EEF] bg-[#eff4ff] px-2.5 py-1 rounded-md">
@@ -431,12 +544,11 @@ export default function BookServicePage() {
 
               <div>
                 <label className="block text-xs font-bold text-[#344054] mb-1.5">
-                  Mobile Model *
+                  Mobile Model <span className="font-normal text-slate-400">(Optional)</span>
                 </label>
                 <input
                   type="text"
-                  required
-                  placeholder="e.g. iPhone 15 Pro, Galaxy S23 Ultra, Nord CE 4"
+                  placeholder="Optional — e.g. iPhone 15, Galaxy A35 (leave blank if unknown)"
                   value={model}
                   onChange={(e) => setModel(e.target.value)}
                   className="w-full px-4 py-2.5 rounded-xl border border-slate-300 focus:outline-none focus:ring-2 focus:ring-[#155EEF] text-sm text-[#101828]"
@@ -449,8 +561,8 @@ export default function BookServicePage() {
             <button
               type="button"
               onClick={() => {
-                if (!brand.trim() || !model.trim()) {
-                  setError("Please enter both the mobile brand and model.");
+                if (!brand.trim()) {
+                  setError("Please enter your mobile brand (e.g. Samsung, Apple).");
                   return;
                 }
                 setError(null);
@@ -1204,8 +1316,21 @@ export default function BookServicePage() {
               <span>Print Receipt</span>
             </button>
 
+            <button
+              type="button"
+              onClick={handleResetBookingDraft}
+              className="w-full sm:w-auto px-6 py-3.5 rounded-xl border border-[#155EEF] text-[#155EEF] hover:bg-[#eff4ff] font-bold text-sm transition-all text-center"
+            >
+              Book Another Service
+            </button>
+
             <Link
               href="/"
+              onClick={() => {
+                try {
+                  sessionStorage.removeItem(BOOK_SERVICE_DRAFT_KEY);
+                } catch {}
+              }}
               className="w-full sm:w-auto px-6 py-3.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-[#101828] font-bold text-sm transition-all text-center"
             >
               Back to Home

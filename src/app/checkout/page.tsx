@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState, useEffect, Suspense } from "react";
+import React, { useState, useEffect, useRef, Suspense } from "react";
 import { useCart } from "@/context/CartContext";
 import { formatINR } from "@/lib/utils";
 import { PaymentModal } from "@/components/PaymentModal";
@@ -39,6 +39,8 @@ export default function CheckoutPage() {
   );
 }
 
+const CHECKOUT_DRAFT_KEY = "mm_checkout_draft";
+
 function CheckoutContent() {
   const router = useRouter();
   const searchParams = useSearchParams();
@@ -48,6 +50,8 @@ function CheckoutContent() {
 
   // Delivery options: 'DELIVERY' | 'STORE_PICKUP'
   const [deliveryType, setDeliveryType] = useState<"DELIVERY" | "STORE_PICKUP">("DELIVERY");
+  const [draftHydrated, setDraftHydrated] = useState(false);
+  const restoredDraftRef = useRef(false);
 
   // Customer state
   const [customer, setCustomer] = useState<any>(null);
@@ -55,7 +59,7 @@ function CheckoutContent() {
   const [customerPhone, setCustomerPhone] = useState("");
   const [customerEmail, setCustomerEmail] = useState("");
 
-  // Auto-fetch logged in customer on mount / auth change to pre-fill details
+  // Auto-fetch logged in customer on mount / auth change to pre-fill details (without clobbering an active session draft)
   useEffect(() => {
     if (!authCustomer?.id) {
       setCustomer(null);
@@ -66,9 +70,13 @@ function CheckoutContent() {
       .then((data) => {
         if (data.customer) {
           setCustomer(data.customer);
-          setCustomerName(data.customer.name || "");
-          setCustomerPhone(data.customer.phone || "");
-          setCustomerEmail(data.customer.email || "");
+          setCustomerName((prev) => prev || data.customer.name || "");
+          setCustomerPhone((prev) => prev || data.customer.phone || "");
+          setCustomerEmail((prev) => prev || data.customer.email || "");
+
+          if (restoredDraftRef.current) {
+            return;
+          }
 
           if (data.customer.addresses && data.customer.addresses.length > 0) {
             const defAddr =
@@ -185,6 +193,94 @@ function CheckoutContent() {
   const [isPaymentModalOpen, setIsPaymentModalOpen] = useState(false);
   const [confirmedOrder, setConfirmedOrder] = useState<any>(null);
   const [error, setError] = useState<string | null>(null);
+
+  // Restore checkout draft from sessionStorage on mount so distractions (calls, app switch, back navigation) keep state
+  useEffect(() => {
+    try {
+      const raw = sessionStorage.getItem(CHECKOUT_DRAFT_KEY);
+      if (raw) {
+        const draft = JSON.parse(raw);
+        if (draft && typeof draft === "object") {
+          restoredDraftRef.current = true;
+          if (draft.deliveryType === "DELIVERY" || draft.deliveryType === "STORE_PICKUP") {
+            setDeliveryType(draft.deliveryType);
+          }
+          if (typeof draft.customerName === "string") setCustomerName(draft.customerName);
+          if (typeof draft.customerPhone === "string") setCustomerPhone(draft.customerPhone);
+          if (typeof draft.customerEmail === "string") setCustomerEmail(draft.customerEmail);
+          if (typeof draft.doorNo === "string") setDoorNo(draft.doorNo);
+          if (typeof draft.street === "string") setStreet(draft.street);
+          if (typeof draft.area === "string") setArea(draft.area);
+          if (typeof draft.city === "string") setCity(draft.city);
+          if (typeof draft.district === "string") setDistrict(draft.district);
+          if (typeof draft.pincode === "string") setPincode(draft.pincode);
+          if (typeof draft.latitude === "number" || draft.latitude === null) setLatitude(draft.latitude);
+          if (typeof draft.longitude === "number" || draft.longitude === null) setLongitude(draft.longitude);
+          if (typeof draft.hasGps === "boolean") setHasGps(draft.hasGps);
+          if (typeof draft.notes === "string") setNotes(draft.notes);
+          if (draft.distanceInfo !== undefined) setDistanceInfo(draft.distanceInfo);
+          if (typeof draft.addressSavedMsg === "string" || draft.addressSavedMsg === null) {
+            setAddressSavedMsg(draft.addressSavedMsg);
+          }
+          if (draft.confirmedOrder !== undefined) setConfirmedOrder(draft.confirmedOrder);
+        }
+      }
+    } catch {
+      // ignore storage errors
+    } finally {
+      setDraftHydrated(true);
+    }
+  }, []);
+
+  // Persist checkout draft continuously into sessionStorage (cleared only on payment completion or tab/device close)
+  useEffect(() => {
+    if (!draftHydrated) return;
+    try {
+      sessionStorage.setItem(
+        CHECKOUT_DRAFT_KEY,
+        JSON.stringify({
+          deliveryType,
+          customerName,
+          customerPhone,
+          customerEmail,
+          doorNo,
+          street,
+          area,
+          city,
+          district,
+          pincode,
+          latitude,
+          longitude,
+          hasGps,
+          notes,
+          distanceInfo,
+          addressSavedMsg,
+          confirmedOrder,
+        })
+      );
+    } catch {
+      // ignore quota / storage errors
+    }
+  }, [
+    draftHydrated,
+    deliveryType,
+    customerName,
+    customerPhone,
+    customerEmail,
+    doorNo,
+    street,
+    area,
+    city,
+    district,
+    pincode,
+    latitude,
+    longitude,
+    hasGps,
+    notes,
+    distanceInfo,
+    addressSavedMsg,
+    confirmedOrder,
+  ]);
 
   // Handle GPS location capture
   const handleGetLocation = () => {
@@ -391,6 +487,11 @@ function CheckoutContent() {
       status: "PAYMENT_COMPLETED",
       transactionId: result.transactionId,
     }));
+    try {
+      sessionStorage.removeItem(CHECKOUT_DRAFT_KEY);
+    } catch {
+      // ignore storage errors
+    }
     clearCart();
   };
 
