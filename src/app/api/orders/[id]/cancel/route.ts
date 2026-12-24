@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
-import { getAuthenticatedCustomer } from "@/lib/auth";
+import { isCustomerOwner } from "@/lib/auth";
+import { BadInput, optText, optUpi, apiError } from "@/lib/validate";
 
 const CANCELLABLE_STATUSES = [
   "PENDING_PAYMENT",
@@ -24,10 +25,8 @@ export async function POST(
 ) {
   try {
     const { id } = await params;
-    const body = await req.json().catch(() => ({}));
+    const body = (await req.json().catch(() => null)) || {};
     const { reason, phone, customerUpiId } = body;
-
-    const customerSession = await getAuthenticatedCustomer();
 
     const order = await prisma.productOrder.findFirst({
       where: {
@@ -48,14 +47,7 @@ export async function POST(
       return NextResponse.json({ error: "Order not found" }, { status: 404 });
     }
 
-    // Verify ownership either via session or matching phone
-    const cleanPhone = (phone || "").replace(/\D/g, "").slice(-10);
-    const ownsBySession =
-      Boolean(customerSession) && customerSession!.customerId === order.customerId;
-    const ownsByPhone =
-      Boolean(cleanPhone) && order.customer.phone.endsWith(cleanPhone);
-
-    if (!ownsBySession && !ownsByPhone) {
+    if (!(await isCustomerOwner(order.customer, phone))) {
       return NextResponse.json(
         { error: "Unauthorized: Only the order owner can cancel this order." },
         { status: 401 }
@@ -75,18 +67,21 @@ export async function POST(
     }
 
     const cancelReason =
-      reason?.trim() || "Cancelled by customer before delivery";
+      optText(reason, "Reason", 500) || "Cancelled by customer before delivery";
     const paidPayment = order.payments.find((p) => p.status === "SUCCESS");
     const nextStatus = paidPayment ? "REFUND_INITIATED" : "CANCELLED";
 
     const result = await prisma.$transaction(async (tx) => {
-      const updatedOrder = await tx.productOrder.update({
-        where: { id: order.id },
+      // only one of two simultaneous cancels wins, so stock is returned once
+      const { count } = await tx.productOrder.updateMany({
+        where: { id: order.id, status: order.status },
         data: {
           status: nextStatus,
           notes: `Cancelled by Customer: ${cancelReason}`,
         },
       });
+      if (!count) throw new BadInput("This order was just updated. Please refresh.", 409);
+      const updatedOrder = await tx.productOrder.findUniqueOrThrow({ where: { id: order.id } });
 
       // Restore stock if order had already been confirmed & deducted
       if (STOCK_DEDUCTED_STATUSES.includes(order.status)) {
@@ -126,9 +121,9 @@ export async function POST(
       let refundRecord = null;
       if (paidPayment) {
         const resolvedUpi =
-          customerUpiId?.trim() ||
+          optUpi(customerUpiId) ||
           paidPayment.customerUpiId ||
-          (order.customer.phone ? `${order.customer.phone.replace(/\D/g, "")}@upi` : null);
+      null;
 
         const existingRefund = await tx.refund.findFirst({
           where: { paymentId: paidPayment.id },
@@ -184,10 +179,6 @@ export async function POST(
       refund: result.refundRecord,
     });
   } catch (error: any) {
-    console.error("Cancel order error:", error);
-    return NextResponse.json(
-      { error: error?.message || "Failed to cancel order" },
-      { status: 500 }
-    );
+    return apiError(error, "Failed to cancel order");
   }
 }

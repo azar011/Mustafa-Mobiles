@@ -8,7 +8,7 @@ export async function GET(req: Request) {
     const bookingNumber = searchParams.get("bookingNumber")?.trim();
     const phone = searchParams.get("phone")?.trim().replace(/\D/g, "").slice(-10);
 
-    if (!bookingNumber || !phone) {
+    if (!bookingNumber || !phone || phone.length !== 10) {
       return NextResponse.json(
         { error: "Both Booking Number and 10-digit Mobile Number are required for tracking." },
         { status: 400 }

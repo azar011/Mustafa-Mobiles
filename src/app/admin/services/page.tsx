@@ -4,20 +4,16 @@ import React, { useState, useEffect } from "react";
 import { formatINR } from "@/lib/utils";
 import { getServiceImage } from "@/lib/images";
 import {
-  Wrench,
   Plus,
   Edit,
   Trash2,
   X,
   Loader2,
   Clock,
-  Sparkles,
-  Search,
   CheckCircle2,
-  Layers,
   Power,
-  AlertTriangle,
 } from "lucide-react";
+import { AdminTitle, SearchField, Loading, EmptyState } from "@/components/admin/ui";
 
 const SERVICE_PRESETS = [
   { label: "Display / Screen", url: "https://images.unsplash.com/photo-1563770660941-20978e870e26?auto=format&fit=crop&w=800&q=80" },
@@ -155,6 +151,8 @@ export default function AdminServicesPage() {
       if (res.ok) {
         showToast(nextStatus ? `"${svc.name}" is now Active` : `"${svc.name}" is now Hidden`);
         fetchServices();
+      } else {
+        alert((await res.json().catch(() => null))?.error || "Could not update the service.");
       }
     } catch (e) {
       console.error(e);
@@ -187,50 +185,24 @@ export default function AdminServicesPage() {
     <div className="space-y-6">
       {/* Toast Notification */}
       {toast && (
-        <div className="fixed top-5 right-5 z-50 bg-[#101828] text-white px-4 py-3 rounded-2xl shadow-xl flex items-center gap-2.5 text-xs font-bold border border-slate-700 animate-in fade-in slide-in-from-top-4">
+        <div className="fixed top-5 right-5 z-50 bg-[#101828] text-white px-4 py-3 rounded-2xl shadow-xl flex items-center gap-2.5 text-sm font-bold border border-slate-700-4">
           <CheckCircle2 className="w-4 h-4 text-emerald-400 shrink-0" />
           <span>{toast}</span>
         </div>
       )}
 
-      {/* Top Header */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-4 border-b border-slate-200">
-        <div>
-          <div className="flex items-center gap-2">
-            <h1 className="text-2xl font-black text-slate-900 tracking-tight">Mobile Service Categories</h1>
-            <span className="px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-[#eff4ff] text-[#155EEF] border border-[#d1e0ff]">
-              {services.length} Total
-            </span>
-          </div>
-          <p className="text-xs text-slate-500 mt-0.5">
-            Create new mobile repair services, edit existing names and descriptions, update photographs, turnaround times, and pricing.
-          </p>
-        </div>
-
-        <button
-          type="button"
-          onClick={() => handleOpenModal()}
-          className="px-4 py-2.5 rounded-xl bg-[#155EEF] hover:bg-blue-700 text-white font-bold text-xs flex items-center gap-2 shadow-xs transition-colors cursor-pointer"
-        >
+      <AdminTitle title="Repair services" sub="Names, descriptions, photos, turnaround times and pricing shown to customers.">
+        <button type="button" onClick={() => handleOpenModal()} className="adm-btn adm-btn-primary">
           <Plus className="w-4 h-4" />
-          <span>Add New Service</span>
+          Add new service
         </button>
-      </div>
+      </AdminTitle>
 
-      {/* Search Bar & Quick Stats */}
-      <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3">
-        <div className="relative flex-1 max-w-md">
-          <input
-            type="text"
-            placeholder="Search services by name, issue, or slug..."
-            value={search}
-            onChange={(e) => setSearch(e.target.value)}
-            className="w-full px-4 py-2.5 pl-10 rounded-xl bg-white border border-slate-200 text-slate-900 text-xs placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-[#155EEF] shadow-xs"
-          />
-          <Search className="w-4 h-4 text-slate-400 absolute left-3.5 top-3" />
-        </div>
+      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+        <SearchField label="Search services" placeholder="Name, issue or slug" value={search} onChange={setSearch} />
 
-        <div className="flex items-center gap-2 text-xs text-slate-500">
+        <div className="flex items-center gap-3 text-sm text-slate-600">
+          <span className="font-medium">Total: <b>{services.length}</b></span>
           <span className="flex items-center gap-1.5 font-medium">
             <span className="w-2 h-2 rounded-full bg-emerald-500 inline-block" />
             Active: <b>{services.filter((s) => s.isActive).length}</b>
@@ -245,27 +217,12 @@ export default function AdminServicesPage() {
 
       {/* Services Grid */}
       {loading ? (
-        <div className="py-20 text-center text-slate-400">
-          <Loader2 className="w-8 h-8 animate-spin mx-auto text-[#155EEF]" />
-          <p className="text-xs mt-2">Loading service categories...</p>
-        </div>
+        <Loading text="Loading service categories..." />
       ) : filteredServices.length === 0 ? (
-        <div className="bg-white rounded-3xl border border-slate-200 p-12 text-center space-y-3">
-          <div className="w-12 h-12 rounded-2xl bg-[#eff4ff] text-[#155EEF] flex items-center justify-center mx-auto">
-            <Layers className="w-6 h-6" />
-          </div>
-          <h3 className="text-base font-bold text-slate-900">No Services Found</h3>
-          <p className="text-xs text-slate-500 max-w-sm mx-auto">
-            {search ? `No services matched "${search}". Try clearing your search.` : "You haven't created any mobile repair service categories yet."}
-          </p>
-          <button
-            type="button"
-            onClick={() => handleOpenModal()}
-            className="px-4 py-2 rounded-xl bg-[#155EEF] text-white text-xs font-bold shadow-xs hover:bg-blue-700 cursor-pointer"
-          >
-            Add First Service Category
-          </button>
-        </div>
+        <EmptyState title="No Services Found">
+          <p>{search ? `No services matched "${search}". Try clearing your search.` : "You haven't created any mobile repair service categories yet."}</p>
+          <button type="button" onClick={() => handleOpenModal()} className="adm-btn adm-btn-primary mt-3">Add First Service Category</button>
+        </EmptyState>
       ) : (
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
           {filteredServices.map((svc) => {
@@ -273,9 +230,9 @@ export default function AdminServicesPage() {
             return (
               <div
                 key={svc.id}
-                className={`bg-white rounded-2xl border shadow-xs overflow-hidden flex flex-col justify-between transition-all group ${
+                className={`bg-white rounded-2xl border overflow-hidden flex flex-col justify-between transition-all group ${
                   svc.isActive
-                    ? "border-slate-200 hover:border-slate-300 hover:shadow-md"
+                    ? "border-slate-200 hover:border-slate-300 hover:"
                     : "border-slate-200 opacity-60 bg-slate-50/50"
                 }`}
               >
@@ -287,11 +244,10 @@ export default function AdminServicesPage() {
                       alt={svc.name}
                       className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
                     />
-                    <div className="absolute inset-0 bg-gradient-to-t from-black/60 via-transparent to-black/10" />
 
                     {/* Status Badge */}
                     <span
-                      className={`absolute top-3 left-3 px-2 py-0.5 rounded-md text-[10px] font-bold shadow-xs ${
+                      className={`absolute top-3 left-3 px-2 py-0.5 rounded-md text-xs font-bold ${
                         svc.isActive
                           ? "bg-emerald-600 text-white"
                           : "bg-slate-700 text-slate-200"
@@ -301,14 +257,14 @@ export default function AdminServicesPage() {
                     </span>
 
                     {/* Turnaround Badge */}
-                    <span className="absolute top-3 right-3 px-2 py-0.5 rounded-md bg-white/95 backdrop-blur-xs text-[10px] font-bold text-slate-800 shadow-xs flex items-center gap-1">
+                    <span className="absolute top-3 right-3 px-2 py-0.5 rounded-md bg-white/95 text-xs font-bold text-slate-800 flex items-center gap-1">
                       <Clock className="w-3 h-3 text-slate-500" />
                       {svc.estimatedTurnaround}
                     </span>
 
                     {/* Base Fee Badge */}
                     {svc.baseInspectionFee > 0 && (
-                      <span className="absolute bottom-2.5 left-3 px-2 py-0.5 rounded-md bg-[#155EEF] text-[10px] font-bold text-white shadow-xs">
+                      <span className="absolute bottom-2.5 left-3 px-2 py-0.5 rounded-md bg-[#155EEF] text-xs font-bold text-white">
                         Base Inspection: {formatINR(svc.baseInspectionFee)}
                       </span>
                     )}
@@ -316,25 +272,25 @@ export default function AdminServicesPage() {
 
                   {/* Body Content */}
                   <div className="p-4 space-y-2">
-                    <div className="flex items-center justify-between gap-2">
-                      <h3 className="font-bold text-slate-900 text-sm group-hover:text-[#155EEF] transition-colors line-clamp-1">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <h3 className="min-w-0 break-words font-bold text-slate-900 text-sm group-hover:text-[#155EEF] transition-colors">
                         {svc.name}
                       </h3>
-                      <span className="text-[10px] font-mono text-slate-400 bg-slate-50 px-2 py-0.5 rounded border border-slate-200 shrink-0">
+                      <span className="text-xs font-mono text-slate-500 bg-slate-50 px-2 py-0.5 rounded border border-slate-200 max-w-full truncate">
                         {svc.slug}
                       </span>
                     </div>
-                    <p className="text-xs text-slate-600 line-clamp-2 leading-relaxed">
+                    <p className="text-sm text-slate-600 line-clamp-2 leading-relaxed">
                       {svc.description}
                     </p>
                   </div>
                 </div>
 
                 {/* Footer Actions */}
-                <div className="p-4 pt-2.5 border-t border-slate-100 flex items-center justify-between text-xs bg-slate-50/50">
+                <div className="p-4 pt-2.5 border-t border-slate-100 flex items-center justify-between text-sm bg-slate-50/50">
                   <button
                     onClick={() => handleToggleStatus(svc)}
-                    className={`text-[11px] font-bold flex items-center gap-1 cursor-pointer transition-colors ${
+                    className={`min-h-11 text-xs font-bold flex items-center gap-1 cursor-pointer transition-colors ${
                       svc.isActive
                         ? "text-emerald-700 hover:text-emerald-900"
                         : "text-slate-500 hover:text-slate-700"
@@ -348,7 +304,7 @@ export default function AdminServicesPage() {
                   <div className="flex items-center gap-1.5">
                     <button
                       onClick={() => handleOpenModal(svc)}
-                      className="px-3 py-1.5 rounded-lg bg-white border border-slate-200 text-slate-700 hover:text-[#155EEF] hover:border-[#155EEF]/40 font-semibold text-xs flex items-center gap-1.5 shadow-2xs transition-colors cursor-pointer"
+                      className="adm-btn adm-btn-secondary"
                       title="Edit Service Details & Image"
                     >
                       <Edit className="w-3.5 h-3.5" />
@@ -356,7 +312,8 @@ export default function AdminServicesPage() {
                     </button>
                     <button
                       onClick={() => handleDelete(svc.id, svc.name)}
-                      className="p-1.5 rounded-lg bg-red-50 text-red-600 hover:bg-red-100 transition-colors cursor-pointer"
+                      className="flex h-11 w-11 items-center justify-center rounded-full bg-red-50 text-red-700 hover:bg-red-100"
+                      aria-label="Delete or disable service"
                       title="Delete / Disable Service"
                     >
                       <Trash2 className="w-3.5 h-3.5" />
@@ -371,20 +328,20 @@ export default function AdminServicesPage() {
 
       {/* Add / Edit Service Modal */}
       {modalOpen && (
-        <div className="fixed inset-0 z-50 bg-black/60 backdrop-blur-xs flex items-center justify-center p-4">
-          <div className="bg-white border border-slate-200 rounded-3xl w-full max-w-xl max-h-[90vh] overflow-y-auto p-6 space-y-4 text-xs shadow-xl animate-in fade-in zoom-in-95">
+        <div className="adm-overlay fixed inset-0 z-50 bg-navy-950/60 flex items-center justify-center p-4">
+          <div className="adm-dialog bg-white border border-slate-200 rounded-2xl w-full max-w-xl max-h-[90vh] overflow-y-auto p-6 space-y-4 text-sm shadow-xl">
             <div className="flex items-center justify-between pb-3 border-b border-slate-100">
               <div>
-                <h3 className="text-base font-black text-slate-900">
+                <h3 className="text-base font-bold text-slate-900">
                   {editingService ? `Edit "${editingService.name}"` : "Add New Service Category"}
                 </h3>
-                <p className="text-[11px] text-slate-500 mt-0.5">
+                <p className="text-xs text-slate-500 mt-0.5">
                   Update service title, diagnostic details, turnaround time, photograph, and pricing.
                 </p>
               </div>
               <button
                 onClick={() => setModalOpen(false)}
-                className="p-1.5 text-slate-400 hover:text-slate-700 rounded-lg cursor-pointer"
+                className="p-1.5 text-slate-500 hover:text-slate-700 rounded-lg cursor-pointer"
               >
                 <X className="w-5 h-5" />
               </button>
@@ -393,39 +350,39 @@ export default function AdminServicesPage() {
             <form onSubmit={handleSave} className="space-y-4">
               {/* Service Name */}
               <div>
-                <label className="block text-slate-700 font-bold mb-1">Service Title / Problem Name *</label>
-                <input
+                <label htmlFor="admin-services-service-title--problem-n" className="field-label">Service Title / Problem Name *</label>
+                <input id="admin-services-service-title--problem-n"
                   type="text"
                   required
                   placeholder="e.g. Display Replacement, Battery Health Service, Liquid Damage Repair"
                   value={name}
                   onChange={(e) => setName(e.target.value)}
-                  className="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 border border-slate-300 text-slate-900 focus:ring-2 focus:ring-[#155EEF] focus:outline-none"
+                  className="field"
                 />
               </div>
 
               {/* Description */}
               <div>
-                <label className="block text-slate-700 font-bold mb-1">Description *</label>
-                <textarea
+                <label htmlFor="admin-services-description" className="field-label">Description *</label>
+                <textarea id="admin-services-description"
                   rows={3}
                   required
                   placeholder="Comprehensive diagnostic details, OEM part quality, repair process, and warranty info..."
                   value={description}
                   onChange={(e) => setDescription(e.target.value)}
-                  className="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 border border-slate-300 text-slate-900 focus:ring-2 focus:ring-[#155EEF] focus:outline-none"
+                  className="field py-3"
                 />
               </div>
 
               {/* Turnaround Time & Helper Presets */}
               <div>
-                <label className="block text-slate-700 font-bold mb-1">Estimated Turnaround Time</label>
-                <input
+                <label htmlFor="admin-services-estimated-turnaround-tim" className="field-label">Estimated Turnaround Time</label>
+                <input id="admin-services-estimated-turnaround-tim"
                   type="text"
                   placeholder="e.g. 2 - 4 Hours, 24 - 48 Hours"
                   value={estimatedTurnaround}
                   onChange={(e) => setEstimatedTurnaround(e.target.value)}
-                  className="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 border border-slate-300 text-slate-900 focus:ring-2 focus:ring-[#155EEF] focus:outline-none mb-1.5"
+                  className="field mb-1.5"
                 />
                 <div className="flex flex-wrap gap-1.5">
                   {TURNAROUND_PRESETS.map((preset) => (
@@ -433,7 +390,7 @@ export default function AdminServicesPage() {
                       key={preset}
                       type="button"
                       onClick={() => setEstimatedTurnaround(preset)}
-                      className={`px-2 py-0.5 rounded text-[10px] font-semibold transition-colors cursor-pointer border ${
+                      className={`px-2 py-0.5 rounded text-xs font-semibold transition-colors cursor-pointer border ${
                         estimatedTurnaround === preset
                           ? "bg-[#155EEF] text-white border-[#155EEF]"
                           : "bg-slate-50 text-slate-600 border-slate-200 hover:border-slate-300"
@@ -447,25 +404,25 @@ export default function AdminServicesPage() {
 
               {/* Base Inspection Fee */}
               <div>
-                <label className="block text-slate-700 font-bold mb-1">Base Inspection Fee (₹)</label>
-                <input
+                <label htmlFor="admin-services-base-inspection-fee" className="field-label">Base Inspection Fee (₹)</label>
+                <input id="admin-services-base-inspection-fee"
                   type="number"
                   placeholder="0"
                   value={baseInspectionFee}
                   onChange={(e) => setBaseInspectionFee(e.target.value)}
-                  className="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 border border-slate-300 text-slate-900 focus:ring-2 focus:ring-[#155EEF] focus:outline-none"
+                  className="field"
                 />
-                <p className="text-[10px] text-slate-400 mt-1">
+                <p className="text-xs text-slate-500 mt-1">
                   Optional initial inspection fee charged prior to detailed component quotation. Enter 0 for free initial diagnosis.
                 </p>
               </div>
 
               {/* Service Photograph Image URL & Live Preview */}
               <div className="space-y-2 p-3.5 rounded-2xl bg-slate-50 border border-slate-200">
-                <label className="block text-slate-800 font-bold">
+                <label htmlFor="admin-services-service-photograph-image" className="field-label">
                   Service Photograph Image URL
                 </label>
-                <input
+                <input id="admin-services-service-photograph-image"
                   type="url"
                   placeholder="https://images.unsplash.com/... or direct image URL"
                   value={imageUrl}
@@ -473,12 +430,12 @@ export default function AdminServicesPage() {
                     setImageUrl(e.target.value);
                     setImgError(false);
                   }}
-                  className="w-full px-3 py-2 rounded-xl bg-white border border-slate-300 text-slate-900 focus:ring-2 focus:ring-[#155EEF] focus:outline-none"
+                  className="field"
                 />
 
                 {/* Quick Presets */}
                 <div className="space-y-1">
-                  <span className="text-[10px] font-semibold text-slate-500 uppercase tracking-wider">
+                  <span className="text-xs font-semibold text-slate-500">
                     Quick Preset Images:
                   </span>
                   <div className="flex flex-wrap gap-1.5">
@@ -490,7 +447,7 @@ export default function AdminServicesPage() {
                           setImageUrl(preset.url);
                           setImgError(false);
                         }}
-                        className={`px-2 py-1 rounded-md text-[10px] font-semibold transition-colors cursor-pointer border ${
+                        className={`px-2 py-1 rounded-md text-xs font-semibold transition-colors cursor-pointer border ${
                           imageUrl === preset.url
                             ? "bg-[#155EEF] text-white border-[#155EEF]"
                             : "bg-white text-slate-600 border-slate-200 hover:border-slate-400"
@@ -514,12 +471,12 @@ export default function AdminServicesPage() {
                           className="w-full h-full object-cover"
                         />
                       ) : (
-                        <div className="w-full h-full flex flex-col items-center justify-center bg-red-50 text-red-500 text-[9px] text-center p-1 font-bold">
+                        <div className="w-full h-full flex flex-col items-center justify-center bg-red-50 text-red-500 text-xs text-center p-1 font-bold">
                           Invalid Image
                         </div>
                       )}
                     </div>
-                    <div className="space-y-0.5 text-[11px]">
+                    <div className="space-y-0.5 text-xs">
                       <p className="font-bold text-slate-800 flex items-center gap-1">
                         {!imgError ? (
                           <>
@@ -530,7 +487,7 @@ export default function AdminServicesPage() {
                           <span className="text-red-600">Failed to load preview</span>
                         )}
                       </p>
-                      <p className="text-[10px] text-slate-500 line-clamp-1">
+                      <p className="text-xs text-slate-500 line-clamp-1">
                         {imageUrl}
                       </p>
                     </div>
@@ -557,14 +514,14 @@ export default function AdminServicesPage() {
                 <button
                   type="button"
                   onClick={() => setModalOpen(false)}
-                  className="px-4 py-2.5 rounded-xl border border-slate-200 text-slate-600 hover:bg-slate-50 font-bold cursor-pointer"
+                  className="adm-btn adm-btn-secondary"
                 >
                   Cancel
                 </button>
                 <button
                   type="submit"
                   disabled={saving}
-                  className="px-6 py-2.5 rounded-xl bg-[#155EEF] hover:bg-blue-700 text-white font-bold shadow-xs transition-colors cursor-pointer flex items-center gap-2"
+                  className="adm-btn adm-btn-primary"
                 >
                   {saving && <Loader2 className="w-4 h-4 animate-spin" />}
                   <span>{saving ? "Saving..." : editingService ? "Update Service" : "Create Service"}</span>

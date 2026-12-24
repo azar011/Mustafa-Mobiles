@@ -1,7 +1,11 @@
 import type { Metadata } from "next";
+import { Bricolage_Grotesque, Instrument_Sans } from "next/font/google";
 import "./globals.css";
 import { CartProvider } from "@/context/CartContext";
 import { ClientShell } from "@/components/ClientShell";
+
+const display = Bricolage_Grotesque({ subsets: ["latin"], variable: "--font-display" });
+const body = Instrument_Sans({ subsets: ["latin"], variable: "--font-body" });
 
 export const metadata: Metadata = {
   title: "Mustafa Mobiles | Expert Mobile Repairs & Sales Partner",
@@ -23,7 +27,7 @@ export default function RootLayout({
   children: React.ReactNode;
 }>) {
   return (
-    <html lang="en">
+    <html lang="en" className={`${display.variable} ${body.variable}`}>
       <body className="antialiased font-sans selection:bg-accent selection:text-white">
         <CartProvider>
           <ClientShell>{children}</ClientShell>

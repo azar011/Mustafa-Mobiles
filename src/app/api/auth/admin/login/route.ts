@@ -1,16 +1,23 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
+import { allowAttempt, clientIp, clearAttempts } from "@/lib/rate-limit";
 import { verifyPassword, signAdminToken } from "@/lib/auth";
+import { readBody, apiError } from "@/lib/validate";
 
 export async function POST(req: Request) {
   try {
-    const { email, password } = await req.json();
+    const { email, password } = await readBody(req);
 
-    if (!email || !password) {
+    if (typeof email !== "string" || typeof password !== "string" || !email || !password || password.length > 200) {
       return NextResponse.json(
         { error: "Email and password are required" },
         { status: 400 }
       );
+    }
+
+    const limitKey = `admin-login:${clientIp(req)}`;
+    if (!(await allowAttempt(limitKey, 5, 15))) {
+      return NextResponse.json({ error: "Too many attempts. Please try again later." }, { status: 429 });
     }
 
     const user = await prisma.user.findFirst({
@@ -32,6 +39,8 @@ export async function POST(req: Request) {
         { status: 401 }
       );
     }
+
+    await clearAttempts(limitKey);
 
     const token = signAdminToken({
       userId: user.id,
@@ -61,10 +70,6 @@ export async function POST(req: Request) {
 
     return response;
   } catch (error: any) {
-    console.error("Admin login error:", error);
-    return NextResponse.json(
-      { error: "Internal server error during authentication" },
-      { status: 500 }
-    );
+    return apiError(error, "Internal server error during authentication");
   }
 }

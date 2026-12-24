@@ -4,13 +4,14 @@ import { getAuthenticatedAdmin } from "@/lib/auth";
 
 export async function GET() {
   try {
-    const admin = await getAuthenticatedAdmin(true);
+    const admin = await getAuthenticatedAdmin();
     if (!admin) {
       return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
     }
 
-    const todayStart = new Date();
-    todayStart.setHours(0, 0, 0, 0);
+    // "today" starts at midnight in India, whatever time zone the server runs in
+    const IST = 5.5 * 60 * 60 * 1000;
+    const todayStart = new Date(Math.floor((Date.now() + IST) / 86_400_000) * 86_400_000 - IST);
 
     // Parallel metric queries tailored for single master admin/technician
     const [
@@ -69,7 +70,7 @@ export async function GET() {
       // 7. Pending Product Orders
       prisma.productOrder.count({
         where: {
-          status: { in: ["PENDING_PAYMENT", "PROCESSING", "ORDER_CONFIRMED"] },
+          status: { in: ["PENDING_PAYMENT", "PAYMENT_COMPLETED", "PROCESSING", "ORDER_CONFIRMED"] },
         },
       }),
       // Total orders & bookings

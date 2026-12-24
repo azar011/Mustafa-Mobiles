@@ -1,10 +1,11 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { getAuthenticatedAdmin } from "@/lib/auth";
+import { BadInput, readBody, text, optText, oneOf, apiError } from "@/lib/validate";
 
 export async function GET() {
   try {
-    const admin = await getAuthenticatedAdmin(true);
+    const admin = await getAuthenticatedAdmin();
     if (!admin) {
       return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
     }
@@ -45,13 +46,32 @@ export async function GET() {
 
 export async function PATCH(req: Request) {
   try {
-    const admin = await getAuthenticatedAdmin(true);
+    const admin = await getAuthenticatedAdmin();
     if (!admin) {
       return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
     }
 
-    const body = await req.json();
-    const { type, id, staffId, status, scheduledDate, notes } = body;
+    const body = await readBody(req);
+    const { staffId, status } = body;
+    const type = oneOf(body.type, ["PICKUP", "DELIVERY"] as const, "type");
+    const id = text(body.id, "Record");
+    const notes = body.notes === undefined ? undefined : optText(body.notes, "Notes", 500);
+    if (status !== undefined) {
+      oneOf(status, type === "PICKUP"
+        ? (["PENDING", "ASSIGNED", "PICKED_UP", "COMPLETED", "CANCELLED"] as const)
+        : (["PENDING", "ASSIGNED", "OUT_FOR_DELIVERY", "DELIVERED", "FAILED", "CANCELLED"] as const), "status");
+    }
+    const scheduledDate = body.scheduledDate ? new Date(body.scheduledDate) : undefined;
+    if (scheduledDate && Number.isNaN(scheduledDate.getTime())) throw new BadInput("Enter a valid date.");
+
+    const current = type === "PICKUP"
+      ? await prisma.pickupRequest.findUnique({ where: { id }, include: { booking: true } })
+      : await prisma.delivery.findUnique({ where: { id }, include: { booking: true, order: true } });
+    if (!current) throw new BadInput("Record not found.", 404);
+    const parentStatus: string = current.booking?.status ?? ("order" in current ? current.order?.status : "") ?? "";
+    if (status !== undefined && ["CANCELLED", "REFUND_INITIATED", "REFUNDED"].includes(parentStatus) && status !== "CANCELLED") {
+      throw new BadInput("The booking or order is cancelled.", 409);
+    }
 
     if (type === "PICKUP") {
       const updated = await prisma.pickupRequest.update({
@@ -59,7 +79,7 @@ export async function PATCH(req: Request) {
         data: {
           staffId: staffId !== undefined ? staffId : undefined,
           status: status !== undefined ? status : undefined,
-          scheduledDate: scheduledDate ? new Date(scheduledDate) : undefined,
+          scheduledDate,
           notes: notes !== undefined ? notes : undefined,
         },
         include: { staff: true, booking: true },
@@ -85,7 +105,7 @@ export async function PATCH(req: Request) {
         data: {
           staffId: staffId !== undefined ? staffId : undefined,
           status: status !== undefined ? status : undefined,
-          scheduledDate: scheduledDate ? new Date(scheduledDate) : undefined,
+          scheduledDate,
           trackingNotes: notes !== undefined ? notes : undefined,
         },
         include: { staff: true },
@@ -103,9 +123,14 @@ export async function PATCH(req: Request) {
         });
       }
 
+      // a dispatched or delivered order shows the same stage to the customer
+      if ((status === "OUT_FOR_DELIVERY" || status === "DELIVERED") && updated.orderId) {
+        await prisma.productOrder.update({ where: { id: updated.orderId }, data: { status } });
+      }
+
       return NextResponse.json({ success: true, delivery: updated });
     }
   } catch (error: any) {
-    return NextResponse.json({ error: "Failed to update pickup/delivery" }, { status: 500 });
+    return apiError(error, "Failed to update pickup/delivery");
   }
 }

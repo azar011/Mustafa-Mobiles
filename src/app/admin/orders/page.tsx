@@ -3,8 +3,7 @@
 import React, { useState, useEffect } from "react";
 import { formatINR, formatDate } from "@/lib/utils";
 import {
-  ShoppingBag,
-  Search,
+  RotateCw,
   CheckCircle2,
   Printer,
   X,
@@ -15,6 +14,7 @@ import {
   IndianRupee,
   AlertTriangle,
 } from "lucide-react";
+import { AdminTitle, SearchField, FilterTabs, StatusChip, Loading, EmptyState } from "@/components/admin/ui";
 
 export default function AdminOrdersPage() {
   const [orders, setOrders] = useState<any[]>([]);
@@ -61,6 +61,8 @@ export default function AdminOrdersPage() {
       });
       if (res.ok) {
         fetchOrders();
+      } else {
+        alert((await res.json().catch(() => null))?.error || "Could not update the order.");
       }
     } catch (e) {
       console.error(e);
@@ -81,6 +83,8 @@ export default function AdminOrdersPage() {
       if (res.ok) {
         setSelectedOrder(null);
         fetchOrders();
+      } else {
+        alert((await res.json().catch(() => null))?.error || "Could not update the order.");
       }
     } catch (e) {
       console.error(e);
@@ -96,7 +100,7 @@ export default function AdminOrdersPage() {
     const upi =
       pmt?.customerUpiId ||
       o.refunds?.[0]?.customerUpiId ||
-      (o.customer?.phone ? `${o.customer.phone.replace(/\D/g, "")}@upi` : "");
+      "";
     setRefundOrder(o);
     setRefundUpi(upi);
     setRefundRefId("");
@@ -145,29 +149,6 @@ export default function AdminOrdersPage() {
   const awaitingCallCount = orders.filter((o) => o.status === "PAYMENT_COMPLETED").length;
   const refundPendingCount = orders.filter((o) => o.status === "REFUND_INITIATED").length;
 
-  const getStatusBadge = (status: string) => {
-    switch (status) {
-      case "PAYMENT_COMPLETED":
-        return "bg-amber-50 text-amber-800 border-amber-200";
-      case "ORDER_CONFIRMED":
-        return "bg-blue-50 text-blue-700 border-blue-200";
-      case "PACKED":
-      case "READY_FOR_PICKUP":
-        return "bg-indigo-50 text-indigo-700 border-indigo-200";
-      case "OUT_FOR_DELIVERY":
-        return "bg-purple-50 text-purple-700 border-purple-200";
-      case "DELIVERED":
-        return "bg-emerald-50 text-emerald-700 border-emerald-200";
-      case "REFUND_INITIATED":
-        return "bg-amber-50 text-amber-800 border-amber-300";
-      case "CANCELLED":
-      case "REFUNDED":
-        return "bg-red-50 text-red-700 border-red-200";
-      default:
-        return "bg-slate-100 text-slate-700 border-slate-200";
-    }
-  };
-
   const formatOrderStatus = (status: string) => {
     if (status === "PAYMENT_COMPLETED") return "CALL & CONFIRM ORDER";
     if (status === "REFUND_INITIATED") return "REFUND PENDING";
@@ -179,42 +160,18 @@ export default function AdminOrdersPage() {
 
   return (
     <div className="space-y-6">
-      {/* Top Header */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-4 border-b border-slate-200">
-        <div>
-          <h1 className="text-2xl font-black text-slate-900 tracking-tight">
-            Product Purchase Orders
-          </h1>
-          <p className="text-xs text-slate-500 mt-0.5">
-            Call customers to confirm product delivery before placing orders, manage dispatch, and process cancellation refunds.
-          </p>
-        </div>
-
-        <button
-          type="button"
-          onClick={() => fetchOrders()}
-          className="px-3.5 py-2 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 font-bold text-xs flex items-center gap-1.5 shadow-xs w-max"
-        >
-          <Loader2 className={`w-3.5 h-3.5 ${loading ? "animate-spin text-[#155EEF]" : ""}`} />
-          <span>Refresh Orders</span>
+      <AdminTitle title="Product orders" sub="Call customers to confirm delivery before placing orders, manage dispatch, and process cancellation refunds.">
+        <button type="button" onClick={() => fetchOrders()} className="adm-btn adm-btn-secondary">
+          <RotateCw className={`w-4 h-4 ${loading ? "animate-spin text-primary" : ""}`} />
+          Refresh orders
         </button>
-      </div>
+      </AdminTitle>
 
-      {/* Filter and Search Bar */}
-      <div className="flex flex-col sm:flex-row gap-3">
-        <div className="relative flex-1">
-          <input
-            type="text"
-            placeholder="Search by order ref, customer name, mobile..."
-            value={search}
-            onChange={(e) => setSearch(e.target.value)}
-            className="w-full px-4 py-2.5 pl-10 rounded-xl bg-white border border-slate-200 text-slate-900 text-xs placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-[#155EEF] shadow-xs"
-          />
-          <Search className="w-4 h-4 text-slate-400 absolute left-3.5 top-3" />
-        </div>
-
-        <div className="flex gap-1.5 overflow-x-auto pb-1 sm:pb-0">
-          {[
+      <div className="space-y-3">
+        <FilterTabs
+          value={statusFilter}
+          onChange={setStatusFilter}
+          tabs={[
             { id: "ALL", label: "All Orders" },
             {
               id: "PAYMENT_COMPLETED",
@@ -228,80 +185,56 @@ export default function AdminOrdersPage() {
               id: "REFUNDS",
               label: refundPendingCount > 0 ? `Cancelled / Refunds (${refundPendingCount})` : "Cancelled / Refunds",
             },
-          ].map((tab) => (
-            <button
-              key={tab.id}
-              onClick={() => setStatusFilter(tab.id)}
-              className={`px-3 py-2 rounded-xl text-xs font-bold transition-all whitespace-nowrap shadow-xs ${
-                statusFilter === tab.id
-                  ? "bg-[#155EEF] text-white"
-                  : "bg-white text-slate-600 hover:bg-slate-50 border border-slate-200"
-              }`}
-            >
-              {tab.label}
-            </button>
-          ))}
-        </div>
+          ]}
+        />
+        <SearchField label="Search orders" placeholder="Order ref, customer name, mobile" value={search} onChange={setSearch} />
       </div>
 
       {/* Orders Table / Cards */}
-      <div className="bg-white rounded-2xl border border-slate-200 shadow-xs overflow-hidden">
+      <div>
         {loading ? (
-          <div className="py-20 text-center text-slate-400">
-            <Loader2 className="w-8 h-8 animate-spin mx-auto text-[#155EEF]" />
-            <p className="text-xs mt-2">Loading product orders...</p>
-          </div>
+          <Loading text="Loading product orders..." />
         ) : filteredOrders.length === 0 ? (
-          <div className="py-16 text-center text-slate-400 space-y-2">
-            <ShoppingBag className="w-10 h-10 mx-auto text-slate-300 stroke-[1.5]" />
-            <p className="font-bold text-slate-700 text-sm">No product orders found</p>
-            <p className="text-xs text-slate-500">New orders placed by customers will appear here.</p>
-          </div>
+          <EmptyState title="No product orders found">New orders placed by customers will appear here.</EmptyState>
         ) : (
           <div>
             {/* MOBILE ORDERS VIEW (Cards) */}
-            <div className="md:hidden divide-y divide-slate-100">
+            <div className="md:hidden divide-y divide-slate-300 border-t-2 border-navy-900">
               {filteredOrders.map((o) => (
-                <div key={o.id} className="p-4 space-y-3 bg-white">
+                <div key={o.id} className="rise space-y-2.5 py-4">
                   <div className="flex items-center justify-between gap-2">
                     <div>
-                      <span className="font-mono font-bold text-xs text-slate-900">
+                      <span className="font-mono font-bold text-sm text-slate-900">
                         {o.orderNumber}
                       </span>
-                      <span className="text-[10px] text-slate-500 ml-2">
+                      <span className="text-xs text-slate-500 ml-2">
                         {formatDate(o.createdAt)}
                       </span>
                     </div>
-                    <span
-                      className={`inline-block px-2.5 py-0.5 rounded-full text-[10px] font-bold border ${getStatusBadge(
-                        o.status
-                      )}`}
-                    >
-                      {formatOrderStatus(o.status)}
-                    </span>
+                    <StatusChip status={formatOrderStatus(o.status)} />
                   </div>
 
-                  <div className="flex items-center justify-between text-xs">
+                  <div className="flex items-center justify-between text-sm">
                     <div>
                       <p className="font-bold text-slate-900">{o.customer?.name}</p>
-                      <p className="text-[11px] text-slate-500">{o.customer?.phone}</p>
+                      <p className="text-xs text-slate-500">{o.customer?.phone}</p>
                     </div>
                     <a
                       href={`tel:${o.customer?.phone}`}
-                      className="px-3 py-1.5 rounded-xl bg-emerald-50 text-emerald-700 font-bold text-xs flex items-center gap-1 border border-emerald-200"
+                      className="adm-btn adm-btn-secondary"
                     >
                       <Phone className="w-3.5 h-3.5" />
                       <span>Call</span>
                     </a>
                   </div>
 
-                  <div className="flex items-center justify-between p-2.5 bg-slate-50 rounded-xl border border-slate-200 text-xs">
+                  <div className="flex items-center justify-between p-2.5 bg-slate-50 rounded-xl border border-slate-200 text-sm">
                     <span className="text-slate-600">
                       {o.items?.length || 0} item{(o.items?.length || 0) > 1 ? "s" : ""} •{" "}
                       {o.deliveryType === "STORE_PICKUP" ? "Store Pickup" : "Doorstep Delivery"}
                       {o.deliveryFee > 0 ? ` (incl. ₹${o.deliveryFee} del.)` : ""}
                     </span>
-                    <span className="font-black text-slate-900 text-sm">
+                    <span className="font-bold text-slate-900 text-sm">
                       {formatINR(o.totalAmount)}
                     </span>
                   </div>
@@ -309,7 +242,7 @@ export default function AdminOrdersPage() {
                   {/* Call & Confirm Actions for Paid Orders */}
                   {o.status === "PAYMENT_COMPLETED" && (
                     <div className="p-2.5 rounded-xl bg-amber-50 border border-amber-200 space-y-2">
-                      <p className="text-[11px] font-bold text-amber-900">
+                      <p className="text-xs font-bold text-amber-900">
                         Call +91 {o.customer?.phone} to confirm delivery, then accept or reject:
                       </p>
                       <div className="grid grid-cols-2 gap-2">
@@ -317,7 +250,7 @@ export default function AdminOrdersPage() {
                           type="button"
                           disabled={actionOrderId === o.id}
                           onClick={() => handleQuickOrderAction(o.id, "ORDER_CONFIRMED")}
-                          className="py-2 px-3 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs flex items-center justify-center gap-1"
+                          className="adm-btn adm-btn-success"
                         >
                           <CheckCircle2 className="w-3.5 h-3.5" />
                           <span>Confirm Order</span>
@@ -332,7 +265,7 @@ export default function AdminOrdersPage() {
                               "Rejected by admin after confirmation call"
                             )
                           }
-                          className="py-2 px-3 rounded-xl border border-red-200 bg-red-50 text-red-700 font-bold text-xs flex items-center justify-center gap-1"
+                          className="adm-btn adm-btn-danger"
                         >
                           <X className="w-3.5 h-3.5" />
                           <span>Reject</span>
@@ -347,7 +280,7 @@ export default function AdminOrdersPage() {
                     <button
                       type="button"
                       onClick={() => openRefundModal(o)}
-                      className="w-full py-2.5 px-3 bg-amber-500 hover:bg-amber-600 text-white rounded-xl font-bold text-xs flex items-center justify-center gap-1.5 shadow-xs"
+                      className="adm-btn adm-btn-primary w-full"
                     >
                       <IndianRupee className="w-3.5 h-3.5" />
                       <span>Process Refund ({formatINR(o.totalAmount)})</span>
@@ -361,7 +294,7 @@ export default function AdminOrdersPage() {
                         setSelectedOrder(o);
                         setStatusVal(o.status);
                       }}
-                      className="w-full py-2.5 px-3 bg-[#155EEF] hover:bg-blue-700 active:bg-blue-800 text-white rounded-xl font-bold text-xs shadow-xs text-center"
+                      className="adm-btn adm-btn-primary w-full"
                     >
                       Manage Order
                     </button>
@@ -372,29 +305,29 @@ export default function AdminOrdersPage() {
 
             {/* DESKTOP TABLE VIEW */}
             <div className="hidden md:block overflow-x-auto">
-              <table className="w-full text-left text-xs text-slate-600">
-                <thead className="bg-slate-50 text-slate-500 uppercase text-[10px] tracking-wider border-b border-slate-200 font-bold">
+              <table className="adm-table">
+                <thead>
                   <tr>
-                    <th className="p-4">Order Ref #</th>
-                    <th className="p-4">Customer</th>
-                    <th className="p-4">Fulfillment</th>
-                    <th className="p-4">Items Summary</th>
-                    <th className="p-4">Total Amount</th>
-                    <th className="p-4">Status</th>
-                    <th className="p-4">Date</th>
-                    <th className="p-4 text-right">Actions</th>
+                    <th>Order Ref #</th>
+                    <th>Customer</th>
+                    <th>Fulfillment</th>
+                    <th>Items Summary</th>
+                    <th>Total Amount</th>
+                    <th>Status</th>
+                    <th>Date</th>
+                    <th className="text-right">Actions</th>
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-slate-100">
+                <tbody>
                   {filteredOrders.map((o) => (
                     <tr key={o.id} className="hover:bg-slate-50/80 transition-colors">
-                      <td className="p-4 font-mono font-bold text-slate-900">{o.orderNumber}</td>
-                      <td className="p-4">
+                      <td className="font-mono font-bold text-slate-900">{o.orderNumber}</td>
+                      <td data-label="Customer">
                         <p className="font-bold text-slate-900">{o.customer?.name || "Customer"}</p>
-                        <p className="text-[11px] text-slate-500 font-mono mt-0.5">{o.customer?.phone}</p>
+                        <p className="text-xs text-slate-500 font-mono mt-0.5">{o.customer?.phone}</p>
                       </td>
-                      <td className="p-4">
-                        <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md text-[10px] font-bold bg-slate-100 text-slate-700 border border-slate-200">
+                      <td data-label="Fulfillment">
+                        <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md text-xs font-bold bg-slate-100 text-slate-700 border border-slate-200">
                           {o.deliveryType === "STORE_PICKUP" ? (
                             <>Store Pickup</>
                           ) : (
@@ -404,36 +337,30 @@ export default function AdminOrdersPage() {
                           )}
                         </span>
                       </td>
-                      <td className="p-4 font-medium text-slate-700">
+                      <td data-label="Items Summary" className="font-medium text-slate-700">
                         {o.items?.length || 0} item{(o.items?.length || 0) > 1 ? "s" : ""}
                       </td>
-                      <td className="p-4">
-                        <span className="font-black text-slate-900 text-sm block">
+                      <td data-label="Total Amount">
+                        <span className="font-bold text-slate-900 text-sm block">
                           {formatINR(o.totalAmount)}
                         </span>
                         {o.deliveryFee > 0 && (
-                          <span className="text-[10px] text-slate-500">
+                          <span className="text-xs text-slate-500">
                             incl. {formatINR(o.deliveryFee)} delivery
                           </span>
                         )}
                       </td>
-                      <td className="p-4">
-                        <span
-                          className={`inline-block px-2.5 py-1 rounded-full text-[10px] font-bold border ${getStatusBadge(
-                            o.status
-                          )}`}
-                        >
-                          {formatOrderStatus(o.status)}
-                        </span>
+                      <td data-label="Status">
+                        <StatusChip status={formatOrderStatus(o.status)} />
                       </td>
-                      <td className="p-4 text-[11px] text-slate-500">{formatDate(o.createdAt)}</td>
-                      <td className="p-4 text-right">
+                      <td data-label="Date" className="text-xs text-slate-500">{formatDate(o.createdAt)}</td>
+                      <td className="md:text-right">
                         <div className="flex items-center justify-end gap-1.5">
                           {o.status === "PAYMENT_COMPLETED" && (
                             <>
                               <a
                                 href={`tel:${o.customer?.phone}`}
-                                className="px-2.5 py-1.5 rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-700 font-bold text-xs inline-flex items-center gap-1"
+                                className="adm-btn adm-btn-secondary"
                               >
                                 <Phone className="w-3.5 h-3.5" />
                                 <span>Call</span>
@@ -442,7 +369,7 @@ export default function AdminOrdersPage() {
                                 type="button"
                                 disabled={actionOrderId === o.id}
                                 onClick={() => handleQuickOrderAction(o.id, "ORDER_CONFIRMED")}
-                                className="px-2.5 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs inline-flex items-center gap-1"
+                                className="adm-btn adm-btn-success"
                               >
                                 <CheckCircle2 className="w-3.5 h-3.5" />
                                 <span>Confirm</span>
@@ -455,7 +382,7 @@ export default function AdminOrdersPage() {
                             <button
                               type="button"
                               onClick={() => openRefundModal(o)}
-                              className="px-2.5 py-1.5 rounded-xl bg-amber-500 hover:bg-amber-600 text-white font-bold text-xs inline-flex items-center gap-1"
+                              className="adm-btn adm-btn-primary"
                             >
                               <IndianRupee className="w-3.5 h-3.5" />
                               <span>Refund</span>
@@ -468,7 +395,7 @@ export default function AdminOrdersPage() {
                               setSelectedOrder(o);
                               setStatusVal(o.status);
                             }}
-                            className="px-3.5 py-1.5 bg-[#155EEF] hover:bg-blue-700 text-white rounded-xl font-bold text-xs shadow-xs transition-colors"
+                            className="adm-btn adm-btn-primary"
                           >
                             Manage
                           </button>
@@ -485,21 +412,21 @@ export default function AdminOrdersPage() {
 
       {/* Order Manage Drawer / Modal */}
       {selectedOrder && (
-        <div className="fixed inset-0 z-[60] bg-black/60 backdrop-blur-xs flex items-end sm:items-center justify-center p-0 sm:p-4 overflow-y-auto">
-          <div className="bg-white border-0 sm:border sm:border-slate-200 rounded-t-3xl sm:rounded-3xl w-full max-h-[92dvh] sm:h-auto max-w-lg p-5 sm:p-6 space-y-4 text-xs shadow-xl overflow-y-auto animate-in fade-in zoom-in-95">
+        <div className="adm-overlay fixed inset-0 z-[60] bg-navy-950/60 flex items-end sm:items-center justify-center p-0 sm:p-4 overflow-y-auto">
+          <div className="adm-dialog bg-white border-0 sm:border sm:border-slate-200 rounded-t-3xl sm:rounded-2xl w-full max-h-[92dvh] sm:h-auto max-w-lg p-5 sm:p-6 space-y-4 text-sm shadow-xl overflow-y-auto">
             <div className="flex items-center justify-between pb-3 border-b border-slate-100">
               <div>
-                <h3 className="text-base font-black text-slate-900">
+                <h3 className="text-base font-bold text-slate-900">
                   Manage Order #{selectedOrder.orderNumber}
                 </h3>
-                <p className="text-[11px] text-slate-500">
+                <p className="text-xs text-slate-500">
                   {formatDate(selectedOrder.createdAt)} • {formatINR(selectedOrder.totalAmount)}
                 </p>
               </div>
               <button
                 type="button"
                 onClick={() => setSelectedOrder(null)}
-                className="p-1.5 text-slate-400 hover:text-slate-700 rounded-lg"
+                className="p-1.5 text-slate-500 hover:text-slate-700 rounded-lg"
               >
                 <X className="w-5 h-5" />
               </button>
@@ -518,7 +445,7 @@ export default function AdminOrdersPage() {
               </div>
 
               {selectedOrder.address ? (
-                <div className="text-slate-600 text-xs pt-1 border-t border-slate-200/60">
+                <div className="text-slate-600 text-sm pt-1 border-t border-slate-200/60">
                   <p className="font-semibold text-slate-800">Delivery Destination:</p>
                   <p>
                     {selectedOrder.address.doorNo}, {selectedOrder.address.street},{" "}
@@ -526,7 +453,7 @@ export default function AdminOrdersPage() {
                   </p>
                 </div>
               ) : (
-                <div className="text-slate-600 text-xs pt-1 border-t border-slate-200/60">
+                <div className="text-slate-600 text-sm pt-1 border-t border-slate-200/60">
                   <p className="font-semibold text-slate-800">Fulfillment:</p>
                   <p className="text-emerald-700 font-bold">In-Shop Counter Pickup</p>
                 </div>
@@ -534,7 +461,7 @@ export default function AdminOrdersPage() {
             </div>
 
             {/* Pricing Breakdown */}
-            <div className="p-3.5 rounded-2xl bg-slate-50 border border-slate-200/80 space-y-1.5 text-xs">
+            <div className="p-3.5 rounded-2xl bg-slate-50 border border-slate-200/80 space-y-1.5 text-sm">
               <div className="flex justify-between">
                 <span className="text-slate-500">Subtotal</span>
                 <span className="font-bold text-slate-900">{formatINR(selectedOrder.subtotal)}</span>
@@ -551,7 +478,7 @@ export default function AdminOrdersPage() {
                   {selectedOrder.deliveryFee > 0 ? formatINR(selectedOrder.deliveryFee) : "FREE"}
                 </span>
               </div>
-              <div className="flex justify-between border-t border-slate-200 pt-1.5 font-black text-slate-900">
+              <div className="flex justify-between border-t border-slate-200 pt-1.5 font-bold text-slate-900">
                 <span>Total</span>
                 <span>{formatINR(selectedOrder.totalAmount)}</span>
               </div>
@@ -559,11 +486,11 @@ export default function AdminOrdersPage() {
 
             {/* Status Update Dropdown */}
             <div className="space-y-1.5">
-              <label className="block text-slate-700 font-bold">Update Order Status</label>
-              <select
+              <label htmlFor="admin-orders-update-order-status" className="field-label">Update Order Status</label>
+              <select id="admin-orders-update-order-status"
                 value={statusVal}
                 onChange={(e) => setStatusVal(e.target.value)}
-                className="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 border border-slate-300 text-slate-900 font-semibold focus:ring-2 focus:ring-[#155EEF] focus:outline-none"
+                className="field"
               >
                 <option value="PENDING_PAYMENT">Pending Payment</option>
                 <option value="PAYMENT_COMPLETED">Payment Completed (Awaiting Call)</option>
@@ -581,16 +508,16 @@ export default function AdminOrdersPage() {
 
             {/* Items summary */}
             <div className="border border-slate-200 rounded-2xl p-3.5 bg-white space-y-2">
-              <p className="font-bold text-slate-900 text-xs flex items-center gap-1.5">
+              <p className="font-bold text-slate-900 text-sm flex items-center gap-1.5">
                 <Package className="w-3.5 h-3.5 text-[#155EEF]" />
                 Purchased Items ({selectedOrder.items?.length || 0}):
               </p>
               <div className="divide-y divide-slate-100 max-h-40 overflow-y-auto pr-1">
                 {selectedOrder.items?.map((it: any) => (
-                  <div key={it.id} className="py-1.5 flex items-center justify-between text-xs">
+                  <div key={it.id} className="py-1.5 flex items-center justify-between text-sm">
                     <div>
                       <p className="font-bold text-slate-800">{it.productName}</p>
-                      <p className="text-[10px] text-slate-500">Qty: {it.quantity}</p>
+                      <p className="text-xs text-slate-500">Qty: {it.quantity}</p>
                     </div>
                     <span className="font-bold text-slate-900">{formatINR(it.total)}</span>
                   </div>
@@ -603,7 +530,7 @@ export default function AdminOrdersPage() {
               <button
                 type="button"
                 onClick={() => window.print()}
-                className="px-3.5 py-2 bg-slate-100 text-slate-700 hover:bg-slate-200 rounded-xl font-bold flex items-center gap-1.5 transition-colors"
+                className="adm-btn adm-btn-secondary"
               >
                 <Printer className="w-4 h-4" />
                 Print Invoice
@@ -613,7 +540,7 @@ export default function AdminOrdersPage() {
                 <button
                   type="button"
                   onClick={() => setSelectedOrder(null)}
-                  className="px-4 py-2 border border-slate-200 text-slate-600 hover:bg-slate-50 rounded-xl font-bold"
+                  className="adm-btn adm-btn-secondary"
                 >
                   Close
                 </button>
@@ -621,7 +548,7 @@ export default function AdminOrdersPage() {
                   type="button"
                   onClick={handleUpdateStatus}
                   disabled={updating}
-                  className="px-5 py-2 bg-[#155EEF] hover:bg-blue-700 text-white font-bold rounded-xl shadow-xs transition-colors"
+                  className="adm-btn adm-btn-primary"
                 >
                   {updating ? "Saving..." : "Save Status"}
                 </button>
@@ -633,75 +560,75 @@ export default function AdminOrdersPage() {
 
       {/* Order Refund Modal */}
       {refundOrder && (
-        <div className="fixed inset-0 z-[70] bg-black/60 backdrop-blur-xs flex items-end sm:items-center justify-center p-0 sm:p-4">
-          <div className="bg-white rounded-t-3xl sm:rounded-3xl w-full max-w-md p-5 sm:p-6 space-y-4 shadow-2xl border border-slate-200">
+        <div className="adm-overlay fixed inset-0 z-[70] bg-navy-950/60 flex items-end sm:items-center justify-center p-0 sm:p-4">
+          <div className="adm-dialog bg-white rounded-t-3xl sm:rounded-2xl w-full max-w-md p-5 sm:p-6 space-y-4 shadow-2xl border border-slate-200">
             <div className="flex items-center justify-between border-b border-slate-100 pb-3">
               <div>
-                <h3 className="text-base font-black text-slate-900">
+                <h3 className="text-base font-bold text-slate-900">
                   Process Order Refund
                 </h3>
-                <p className="text-xs text-slate-500">
+                <p className="text-sm text-slate-500">
                   #{refundOrder.orderNumber} • {refundOrder.customer?.name}
                 </p>
               </div>
               <button
                 type="button"
                 onClick={() => setRefundOrder(null)}
-                className="p-1.5 rounded-lg text-slate-400 hover:text-slate-600"
+                className="p-1.5 rounded-lg text-slate-500 hover:text-slate-600"
               >
                 <X className="w-5 h-5" />
               </button>
             </div>
 
-            <div className="p-3.5 rounded-2xl bg-amber-50 border border-amber-200 flex items-center justify-between text-xs">
+            <div className="p-3.5 rounded-2xl bg-amber-50 border border-amber-200 flex items-center justify-between text-sm">
               <span className="font-bold text-amber-900 flex items-center gap-1.5">
                 <AlertTriangle className="w-4 h-4 text-amber-600" />
                 Refund Amount:
               </span>
-              <span className="text-base font-black text-amber-950">
+              <span className="text-base font-bold text-amber-950">
                 {formatINR(refundOrder.totalAmount)}
               </span>
             </div>
 
-            <div className="space-y-3 text-xs">
+            <div className="space-y-3 text-sm">
               <div>
-                <label className="block font-bold text-slate-700 mb-1">Customer UPI ID</label>
-                <input
+                <label htmlFor="admin-orders-customer-upi-id" className="field-label">Customer UPI ID</label>
+                <input id="admin-orders-customer-upi-id"
                   type="text"
                   value={refundUpi}
                   onChange={(e) => setRefundUpi(e.target.value)}
-                  placeholder="e.g. 9876543210@upi"
-                  className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 font-mono text-slate-900 focus:outline-none focus:ring-2 focus:ring-[#155EEF]"
+                  placeholder="Not given. Ask the customer for it"
+                  className="field font-mono"
                 />
               </div>
               <div>
-                <label className="block font-bold text-slate-700 mb-1">Refund Method</label>
-                <input
+                <label htmlFor="admin-orders-refund-method" className="field-label">Refund Method</label>
+                <input id="admin-orders-refund-method"
                   type="text"
                   value={refundMethod}
                   onChange={(e) => setRefundMethod(e.target.value)}
-                  className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-slate-900 focus:outline-none focus:ring-2 focus:ring-[#155EEF]"
+                  className="field"
                 />
               </div>
               <div>
-                <label className="block font-bold text-slate-700 mb-1">
+                <label htmlFor="admin-orders-transaction--utr-referen" className="field-label">
                   Transaction / UTR Reference
                 </label>
-                <input
+                <input id="admin-orders-transaction--utr-referen"
                   type="text"
                   value={refundRefId}
                   onChange={(e) => setRefundRefId(e.target.value)}
-                  placeholder="Optional UTR / transaction reference"
-                  className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 font-mono text-slate-900 focus:outline-none focus:ring-2 focus:ring-[#155EEF]"
+                  placeholder="Required, e.g. 402819284712"
+                  className="field font-mono"
                 />
               </div>
               <div>
-                <label className="block font-bold text-slate-700 mb-1">Refund Notes</label>
-                <input
+                <label htmlFor="admin-orders-refund-notes" className="field-label">Refund Notes</label>
+                <input id="admin-orders-refund-notes"
                   type="text"
                   value={refundNotes}
                   onChange={(e) => setRefundNotes(e.target.value)}
-                  className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-slate-900 focus:outline-none focus:ring-2 focus:ring-[#155EEF]"
+                  className="field"
                 />
               </div>
             </div>
@@ -710,7 +637,7 @@ export default function AdminOrdersPage() {
               <button
                 type="button"
                 onClick={() => setRefundOrder(null)}
-                className="px-4 py-2.5 rounded-xl border border-slate-200 text-slate-600 font-bold text-xs"
+                className="adm-btn adm-btn-secondary"
               >
                 Cancel
               </button>
@@ -718,7 +645,7 @@ export default function AdminOrdersPage() {
                 type="button"
                 disabled={submittingRefund}
                 onClick={handleProcessRefund}
-                className="px-5 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs shadow-xs flex items-center gap-1.5 disabled:opacity-50"
+                className="adm-btn adm-btn-success"
               >
                 {submittingRefund ? (
                   <>

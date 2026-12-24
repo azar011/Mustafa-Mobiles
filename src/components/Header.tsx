@@ -209,7 +209,7 @@ export function Header() {
             {/* Book a Service Primary Blue Button */}
             <Link
               href="/book-service"
-              className="hidden sm:inline-flex items-center gap-2 px-4 py-2 rounded-lg bg-[#155EEF] hover:bg-[#0040C1] text-white font-bold text-xs shadow-sm transition-all active:scale-95"
+              className="hidden md:inline-flex items-center gap-2 px-4 py-2 rounded-lg bg-[#155EEF] hover:bg-[#0040C1] text-white font-bold text-xs shadow-sm transition-all active:scale-95"
             >
               <Wrench className="w-3.5 h-3.5 text-white" />
               <span>Book a Service</span>

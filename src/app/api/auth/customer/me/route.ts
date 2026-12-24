@@ -11,10 +11,11 @@ export async function GET() {
   const customer = await prisma.customer.findUnique({
     where: { id: customerSession.customerId },
     include: {
-      addresses: true,
+      // store pickup orders record the shop counter as their address; it is not the customer's
+      addresses: { where: { doorNo: { not: "Shop Pickup Counter" } } },
       serviceBookings: {
         orderBy: { createdAt: "desc" },
-        take: 10,
+        take: 200,
         include: {
           serviceCategory: true,
           quotation: true,
@@ -24,7 +25,7 @@ export async function GET() {
       },
       productOrders: {
         orderBy: { createdAt: "desc" },
-        take: 10,
+        take: 200,
         include: {
           items: true,
           payments: { include: { refunds: true }, orderBy: { createdAt: "desc" } },

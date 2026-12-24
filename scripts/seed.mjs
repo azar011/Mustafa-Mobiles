@@ -66,7 +66,11 @@ async function main() {
   console.log("✔ Business settings initialized");
 
   // 2. Admin User
-  const adminPasswordHash = await bcrypt.hash("Admin@Mustafa2026!", 10);
+  const adminPassword = process.env.ADMIN_PASSWORD;
+  if (!adminPassword || adminPassword.length < 10) {
+    throw new Error("Set ADMIN_PASSWORD (at least 10 characters) before seeding.");
+  }
+  const adminPasswordHash = await bcrypt.hash(adminPassword, 10);
   const adminUser = await prisma.user.upsert({
     where: { email: "admin@mustafamobile.com" },
     update: {
@@ -95,7 +99,7 @@ async function main() {
       permissions: "ALL",
     },
   });
-  console.log("✔ Admin account created: admin@mustafamobile.com / Admin@Mustafa2026!");
+  console.log("✔ Admin account created: admin@mustafamobile.com");
 
   // 3. Staff Members
   const staffData = [

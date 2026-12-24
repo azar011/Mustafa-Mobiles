@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { getAuthenticatedAdmin } from "@/lib/auth";
+import { BadInput, readBody, text, optText, num, optUrl, slugify, apiError } from "@/lib/validate";
 
 export async function GET() {
   try {
@@ -21,36 +22,30 @@ export async function GET() {
 
 export async function POST(req: Request) {
   try {
-    const admin = await getAuthenticatedAdmin(true);
+    const admin = await getAuthenticatedAdmin();
     if (!admin) {
       return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
     }
 
-    const { name, description, icon, image, sortOrder } = await req.json();
-    if (!name) {
-      return NextResponse.json({ error: "Category name is required" }, { status: 400 });
-    }
-
-    const slug = name
-      .toLowerCase()
-      .trim()
-      .replace(/[^\w\s-]/g, "")
-      .replace(/[\s_-]+/g, "-");
+    const body = await readBody(req);
+    const name = text(body.name, "Category name", 60);
+    const slug = slugify(name);
+    if (!slug) throw new BadInput("Category name needs letters or numbers.");
 
     const category = await prisma.category.create({
       data: {
         name,
         slug,
-        description,
-        icon: icon || "Tag",
-        image: image || null,
-        sortOrder: Number(sortOrder) || 0,
+        description: optText(body.description, "Description", 500),
+        icon: optText(body.icon, "Icon", 40) || "Tag",
+        image: optUrl(body.image) || null,
+        sortOrder: num(body.sortOrder || 0, "Sort order", { max: 10_000, int: true }),
         isActive: true,
       },
     });
 
     return NextResponse.json({ success: true, category });
   } catch (error: any) {
-    return NextResponse.json({ error: "Failed to create category" }, { status: 500 });
+    return apiError(error, "Failed to create category");
   }
 }

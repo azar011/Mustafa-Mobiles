@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { getAuthenticatedCustomer } from "@/lib/auth";
 import { validateServiceDistance } from "@/lib/distance";
+import { BadInput, readBody, optText, apiError } from "@/lib/validate";
 
 /**
  * Validates delivery distance from Mustafa Mobiles shop and, if within
@@ -17,38 +18,32 @@ export async function POST(req: Request) {
       );
     }
 
-    const body = await req.json();
-    const {
-      label = "Home",
-      doorNo = "",
-      street = "",
-      area = "",
-      city = "",
-      district = "",
-      state = "Tamil Nadu",
-      pincode = "",
-      landmark = "",
-      latitude,
-      longitude,
-      hasGps,
-    } = body;
+    const body = await readBody(req);
+    const { latitude, longitude, hasGps } = body;
+    const doorNo = optText(body.doorNo, "Door number", 60);
+    const street = optText(body.street, "Street", 150);
+    const area = optText(body.area, "Area", 100);
+    const city = optText(body.city, "City", 80);
+    const district = optText(body.district, "District", 80);
+    const state = optText(body.state, "State", 80) || "Tamil Nadu";
+    const pincode = optText(body.pincode, "Pincode", 10);
+    const landmark = optText(body.landmark, "Landmark", 150);
+    const label = optText(body.label, "Label", 30) || "Home";
 
-    if (!doorNo.trim() || !area.trim() || !city.trim() || !pincode.trim()) {
-      return NextResponse.json(
-        { error: "Please enter Door No, Area, City, and Pincode to check delivery distance." },
-        { status: 400 }
-      );
+    if (!doorNo || !area || !city || !pincode) {
+      throw new BadInput("Please enter Door No, Area, City, and Pincode to check delivery distance.");
     }
+    if (!/^\d{6}$/.test(pincode)) throw new BadInput("Enter a 6-digit pincode.");
 
     const distanceCheck = await validateServiceDistance({
       latitude: typeof latitude === "number" ? latitude : null,
       longitude: typeof longitude === "number" ? longitude : null,
       hasGps: Boolean(hasGps),
-      doorNo: doorNo.trim(),
-      street: street.trim(),
-      area: area.trim(),
-      city: city.trim(),
-      pincode: pincode.trim(),
+      doorNo: doorNo,
+      street: street,
+      area: area,
+      city: city,
+      pincode: pincode,
     });
 
     if (!distanceCheck.allowed) {
@@ -64,9 +59,9 @@ export async function POST(req: Request) {
     const existingAddress = await prisma.address.findFirst({
       where: {
         customerId: customerSession.customerId,
-        doorNo: { equals: doorNo.trim(), mode: "insensitive" },
-        area: { equals: area.trim(), mode: "insensitive" },
-        pincode: pincode.trim(),
+        doorNo: { equals: doorNo, mode: "insensitive" },
+        area: { equals: area, mode: "insensitive" },
+        pincode: pincode,
       },
     });
 
@@ -75,18 +70,18 @@ export async function POST(req: Request) {
       (await prisma.address.create({
         data: {
           customerId: customerSession.customerId,
-          label: label.trim() || "Home",
-          doorNo: doorNo.trim(),
-          street: street.trim() || area.trim(),
-          area: area.trim(),
-          city: city.trim(),
-          district: district.trim() || city.trim(),
-          state: state.trim() || "Tamil Nadu",
-          pincode: pincode.trim(),
-          landmark: landmark.trim() || null,
+          label: label || "Home",
+          doorNo: doorNo,
+          street: street || area,
+          area: area,
+          city: city,
+          district: district || city,
+          state: state || "Tamil Nadu",
+          pincode: pincode,
+          landmark: landmark || null,
           latitude: distanceCheck.customerLatitude,
           longitude: distanceCheck.customerLongitude,
-          formatted: `${doorNo.trim()}, ${street.trim() ? `${street.trim()}, ` : ""}${area.trim()}, ${city.trim()} - ${pincode.trim()}`,
+          formatted: `${doorNo}, ${street ? `${street}, ` : ""}${area}, ${city} - ${pincode}`,
           isDefault: true,
         },
       }));
@@ -98,10 +93,6 @@ export async function POST(req: Request) {
       address: savedAddress,
     });
   } catch (error: any) {
-    console.error("Customer address save error:", error);
-    return NextResponse.json(
-      { error: "Failed to verify and save address." },
-      { status: 500 }
-    );
+    return apiError(error, "Failed to verify and save address.");
   }
 }

@@ -41,3 +41,11 @@ yarn-error.log*
 
 # Antigravity/Brain/System files
 .gemini/
+
+# Database backups (customer data)
+/backups/
+.playwright-mcp/
+/.next-*/
+
+# Netlify CLI
+.netlify

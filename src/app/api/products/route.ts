@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { getAuthenticatedAdmin } from "@/lib/auth";
+import { BadInput, readBody, text, optText, num, optUrl, slugify, apiError } from "@/lib/validate";
 
 export async function GET(req: Request) {
   try {
@@ -54,90 +55,64 @@ export async function GET(req: Request) {
 
 export async function POST(req: Request) {
   try {
-    const admin = await getAuthenticatedAdmin(true);
+    const admin = await getAuthenticatedAdmin();
     if (!admin) {
       return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
     }
 
-    const body = await req.json();
-    const {
-      name,
-      sku,
-      brand,
-      description,
-      sellingPrice,
-      originalPrice,
-      stock,
-      categoryId,
-      isFeatured,
-      warrantyInfo,
-      specifications,
-      imageUrl,
-    } = body;
+    const body = await readBody(req);
+    const name = text(body.name, "Product name", 150);
+    const sku = text(body.sku, "SKU", 60);
+    const brand = text(body.brand, "Brand", 60);
+    const description = text(body.description, "Description", 3000);
+    const categoryId = text(body.categoryId, "Category");
+    const sellingPrice = num(body.sellingPrice, "Selling price", { min: 1 });
+    const originalPrice = body.originalPrice ? num(body.originalPrice, "Original price", { min: 1 }) : sellingPrice;
+    if (originalPrice < sellingPrice) throw new BadInput("Original price cannot be lower than the selling price.");
+    const stock = num(body.stock || 0, "Stock", { max: 100_000, int: true });
+    const imageUrl = optUrl(body.imageUrl);
 
-    if (!name || !sku || !brand || !description || !sellingPrice || !categoryId) {
-      return NextResponse.json(
-        { error: "Required fields missing (name, sku, brand, description, sellingPrice, categoryId)" },
-        { status: 400 }
-      );
-    }
+    const slug = `${slugify(name) || "product"}-${Math.floor(1000 + Math.random() * 9000)}`;
+    const discount = Math.round(((originalPrice - sellingPrice) / originalPrice) * 100);
 
-    const slug = name
-      .toLowerCase()
-      .trim()
-      .replace(/[^\w\s-]/g, "")
-      .replace(/[\s_-]+/g, "-") + `-${Math.floor(1000 + Math.random() * 9000)}`;
-
-    const discount =
-      originalPrice && originalPrice > sellingPrice
-        ? Math.round(((originalPrice - sellingPrice) / originalPrice) * 100)
-        : 0;
-
-    const product = await prisma.product.create({
-      data: {
-        name,
-        slug,
-        sku,
-        brand,
-        description,
-        sellingPrice: Number(sellingPrice),
-        originalPrice: Number(originalPrice || sellingPrice),
-        discount,
-        stock: Number(stock || 0),
-        categoryId,
-        isFeatured: Boolean(isFeatured),
-        warrantyInfo: warrantyInfo || "1 Year Warranty",
-        specifications: specifications || {},
-        isActive: true,
-      },
-    });
-
-    if (imageUrl) {
-      await prisma.productImage.create({
+    // Product, image and first stock entry are saved together or not at all
+    const product = await prisma.$transaction(async (tx) => {
+      const created = await tx.product.create({
         data: {
-          productId: product.id,
-          url: imageUrl,
-          alt: product.name,
-          isPrimary: true,
+          name,
+          slug,
+          sku,
+          brand,
+          description,
+          sellingPrice,
+          originalPrice,
+          discount,
+          stock,
+          categoryId,
+          isFeatured: Boolean(body.isFeatured),
+          warrantyInfo: optText(body.warrantyInfo, "Warranty") || "1 Year Warranty",
+          specifications: body.specifications || {},
+          isActive: true,
         },
       });
-    }
-
-    // Add inventory record
-    await prisma.inventory.create({
-      data: {
-        productId: product.id,
-        changeType: "RESTOCK",
-        quantityChange: Number(stock || 0),
-        previousStock: 0,
-        newStock: Number(stock || 0),
-        notes: "Initial inventory setup on product creation",
-      },
+      if (imageUrl) {
+        await tx.productImage.create({ data: { productId: created.id, url: imageUrl, alt: name, isPrimary: true } });
+      }
+      await tx.inventory.create({
+        data: {
+          productId: created.id,
+          changeType: "RESTOCK",
+          quantityChange: stock,
+          previousStock: 0,
+          newStock: stock,
+          notes: "Initial inventory setup on product creation",
+        },
+      });
+      return created;
     });
 
     return NextResponse.json({ success: true, product });
   } catch (error: any) {
-    console.error("Create product error:", error);
-    return NextResponse.json({ error: "Failed to create product" }, { status: 500 });
+    return apiError(error, "Failed to create product");
   }
 }

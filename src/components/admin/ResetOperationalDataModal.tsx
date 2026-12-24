@@ -313,10 +313,10 @@ export default function ResetOperationalDataModal({
 
               {/* Confirmation Input */}
               <div className="p-4 rounded-2xl bg-slate-50 border border-slate-200 space-y-3">
-                <label className="block text-xs font-bold text-slate-700">
+                <label htmlFor="admin-resetoperationaldatamodal-to-confirm-this-action-p" className="block text-xs font-bold text-slate-700">
                   To confirm this action, please type <span className="font-mono text-red-600 bg-red-50 px-1.5 py-0.5 rounded border border-red-200 font-black">RESET</span> below:
                 </label>
-                <input
+                <input id="admin-resetoperationaldatamodal-to-confirm-this-action-p"
                   type="text"
                   value={confirmText}
                   onChange={(e) => setConfirmText(e.target.value)}

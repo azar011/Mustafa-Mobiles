@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { getAuthenticatedAdmin } from "@/lib/auth";
 import { OrderStatus } from "@prisma/client";
+import { BadInput, readBody, optText, oneOf, apiError } from "@/lib/validate";
 
 const STOCK_DEDUCTED_STATUSES: string[] = [
   "ORDER_CONFIRMED",
@@ -17,6 +18,9 @@ export async function GET(
   { params }: { params: Promise<{ id: string }> }
 ) {
   try {
+    if (!(await getAuthenticatedAdmin())) {
+      return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+    }
     const { id } = await params;
     const order = await prisma.productOrder.findFirst({
       where: {
@@ -46,18 +50,24 @@ export async function GET(
   }
 }
 
+class OutOfStock extends Error {}
+
 export async function PATCH(
   req: Request,
   { params }: { params: Promise<{ id: string }> }
 ) {
   try {
-    const admin = await getAuthenticatedAdmin(true);
+    const admin = await getAuthenticatedAdmin();
     if (!admin) {
       return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
     }
 
     const { id } = await params;
-    const { status, deliveryStaffId, notes, reason } = await req.json();
+    const body = await readBody(req);
+    const { status } = body;
+    const deliveryStaffId = optText(body.deliveryStaffId, "Staff");
+    const notes = body.notes === undefined ? undefined : optText(body.notes, "Notes", 500);
+    const reason = optText(body.reason, "Reason", 500);
 
     const order = await prisma.productOrder.findUnique({
       where: { id },
@@ -78,8 +88,21 @@ export async function PATCH(
     const isCancelling =
       targetStatus === "CANCELLED" || targetStatus === "REFUND_INITIATED";
 
-    const finalStatus: OrderStatus | undefined =
-      isCancelling && paidPayment ? "REFUND_INITIATED" : targetStatus;
+    const finalStatus: OrderStatus | undefined = isCancelling
+      ? paidPayment ? "REFUND_INITIATED" : "CANCELLED"
+      : targetStatus;
+
+    if (targetStatus) oneOf(targetStatus, Object.values(OrderStatus), "order status");
+    if (targetStatus && targetStatus !== order.status) {
+      // closed orders stay closed; money already returned is only recorded by the refund screen
+      if (["CANCELLED", "REFUND_INITIATED", "REFUNDED"].includes(order.status)) {
+        throw new BadInput("This order is closed and its status cannot be changed.", 409);
+      }
+      if (targetStatus === "REFUNDED") throw new BadInput("Use Process Refund to record a refund.", 409);
+      if (order.status === "DELIVERED" && !isCancelling) {
+        throw new BadInput("A delivered order can only be cancelled for a return.", 409);
+      }
+    }
 
     const updated = await prisma.$transaction(async (tx) => {
       const updatedOrder = await tx.productOrder.update({
@@ -98,21 +121,24 @@ export async function PATCH(
 
       // Deduct inventory once when admin confirms & places the order
       if (
-        finalStatus === "ORDER_CONFIRMED" &&
+        finalStatus &&
+        STOCK_DEDUCTED_STATUSES.includes(finalStatus) &&
         !STOCK_DEDUCTED_STATUSES.includes(order.status)
       ) {
         for (const item of updatedOrder.items) {
-          const prod = await tx.product.findUnique({
+          // Decrement only if enough is left, in one statement, so two confirmations cannot both win
+          const { count } = await tx.product.updateMany({
+            where: { id: item.productId, stock: { gte: item.quantity } },
+            data: { stock: { decrement: item.quantity } },
+          });
+          if (!count) throw new OutOfStock(item.productName);
+
+          const prod = await tx.product.findUniqueOrThrow({
             where: { id: item.productId },
             select: { stock: true },
           });
-          const prevStock = prod?.stock ?? 0;
-          const nextStock = Math.max(0, prevStock - item.quantity);
-
-          await tx.product.update({
-            where: { id: item.productId },
-            data: { stock: nextStock },
-          });
+          const nextStock = prod.stock;
+          const prevStock = nextStock + item.quantity;
 
           await tx.inventory.create({
             data: {
@@ -194,7 +220,7 @@ export async function PATCH(
 
           const customerUpi =
             paidPayment.customerUpiId ||
-            (order.customer.phone ? `${order.customer.phone.replace(/\D/g, "")}@upi` : null);
+      null;
 
           if (!existingRefund) {
             await tx.refund.create({
@@ -258,7 +284,12 @@ export async function PATCH(
 
     return NextResponse.json({ success: true, order: updated });
   } catch (error: any) {
-    console.error("Update order error:", error);
-    return NextResponse.json({ error: "Failed to update order" }, { status: 500 });
+    if (error instanceof OutOfStock) {
+      return NextResponse.json(
+        { error: `"${error.message}" is out of stock. Cancel the order to refund the customer.` },
+        { status: 409 }
+      );
+    }
+    return apiError(error, "Failed to update order");
   }
 }

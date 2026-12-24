@@ -3,14 +3,7 @@
 import React, { useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import {
-  SlidersHorizontal,
-  ArrowUpDown,
-  X,
-  Check,
-  RotateCcw,
-  Sparkles,
-} from "lucide-react";
+import { SlidersHorizontal, ArrowUpDown, X, Check } from "lucide-react";
 
 interface Category {
   id: string;
@@ -91,51 +84,61 @@ export function ShopFiltersModal({
     router.push("/shop");
   };
 
+  const pill = (active: boolean) =>
+    `inline-flex min-h-11 items-center px-5 rounded-full text-sm font-semibold whitespace-nowrap shrink-0 border transition-colors ${
+      active ? "bg-navy-900 text-white border-navy-900" : "bg-white text-navy-700 border-slate-300"
+    }`;
+
+  const option = (key: string, label: string, isSelected: boolean, onSelect: () => void) => (
+    <button
+      key={key}
+      type="button"
+      onClick={onSelect}
+      aria-pressed={isSelected}
+      className="w-full min-h-12 flex items-center justify-between gap-3 text-left text-base"
+    >
+      <span className={isSelected ? "text-primary font-bold" : "text-navy-700"}>{label}</span>
+      <span
+        className={`w-5 h-5 shrink-0 rounded-full border-2 flex items-center justify-center ${
+          isSelected ? "border-primary bg-primary text-white" : "border-slate-300"
+        }`}
+      >
+        {isSelected && <Check className="w-3 h-3 stroke-[3]" />}
+      </span>
+    </button>
+  );
+
   return (
     <div className="lg:hidden space-y-3">
-      {/* 1. Horizontal Category Pills (Like Flipkart/Amazon Category Bar) */}
-      <div className="flex items-center gap-2 overflow-x-auto pb-1 pt-0.5 no-scrollbar -mx-4 px-4 sm:mx-0 sm:px-0">
-        <Link
-          href="/shop"
-          className={`px-3.5 py-1.5 rounded-full text-xs font-bold whitespace-nowrap transition-all shrink-0 ${
-            !currentCategory
-              ? "bg-[#155EEF] text-white shadow-xs"
-              : "bg-white text-slate-700 border border-slate-200 hover:bg-slate-50"
-          }`}
-        >
+      {/* Category row */}
+      <div className="flex items-center gap-2 overflow-x-auto -mx-4 px-4 sm:-mx-6 sm:px-6 py-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+        <Link href="/shop" className={pill(!currentCategory)}>
           All
         </Link>
-        {categories.map((c) => {
-          const isSelected = currentCategory === c.slug;
-          return (
-            <Link
-              key={c.id}
-              href={`/shop?category=${c.slug}${currentBrand ? `&brand=${currentBrand}` : ""}${currentSort !== "latest" ? `&sort=${currentSort}` : ""}`}
-              className={`px-3.5 py-1.5 rounded-full text-xs font-semibold whitespace-nowrap transition-all shrink-0 ${
-                isSelected
-                  ? "bg-[#155EEF] text-white font-bold shadow-xs"
-                  : "bg-white text-slate-700 border border-slate-200 hover:bg-slate-50"
-              }`}
-            >
-              {c.name}
-            </Link>
-          );
-        })}
+        {categories.map((c) => (
+          <Link
+            key={c.id}
+            href={`/shop?category=${c.slug}${currentBrand ? `&brand=${currentBrand}` : ""}${currentSort !== "latest" ? `&sort=${currentSort}` : ""}`}
+            className={pill(currentCategory === c.slug)}
+          >
+            {c.name}
+          </Link>
+        ))}
       </div>
 
-      {/* 2. Flipkart-Style Action Bar (Sort By | Filters) */}
-      <div className="grid grid-cols-2 bg-white rounded-xl border border-slate-200/90 shadow-xs divide-x divide-slate-100 overflow-hidden">
-        {/* Sort Trigger Button */}
+      {/* Sort and filter triggers */}
+      <div className="grid grid-cols-2 divide-x divide-slate-200 border-y border-slate-200">
         <button
           type="button"
           onClick={() => setIsSortOpen(true)}
-          className="flex items-center justify-center gap-2 py-2.5 px-3 text-xs font-bold text-slate-700 hover:bg-slate-50 transition-colors"
+          className="min-h-12 min-w-0 flex items-center justify-center gap-2 px-2 text-sm font-semibold text-navy-900"
         >
-          <ArrowUpDown className="w-3.5 h-3.5 text-[#155EEF]" />
-          <span className="truncate">Sort: {currentSort === "latest" ? "Latest" : currentSort === "price_asc" ? "Low to High" : "High to Low"}</span>
+          <ArrowUpDown className="w-4 h-4 text-primary shrink-0" />
+          <span className="truncate">
+            Sort: {currentSort === "latest" ? "Latest" : currentSort === "price_asc" ? "Low to High" : "High to Low"}
+          </span>
         </button>
 
-        {/* Filter Trigger Button */}
         <button
           type="button"
           onClick={() => {
@@ -144,83 +147,68 @@ export function ShopFiltersModal({
             setSelectedSort(currentSort);
             setIsFilterOpen(true);
           }}
-          className="flex items-center justify-center gap-2 py-2.5 px-3 text-xs font-bold text-slate-700 hover:bg-slate-50 transition-colors relative"
+          className="min-h-12 flex items-center justify-center gap-2 px-2 text-sm font-semibold text-navy-900"
         >
-          <SlidersHorizontal className="w-3.5 h-3.5 text-[#155EEF]" />
+          <SlidersHorizontal className="w-4 h-4 text-primary" />
           <span>Filters</span>
           {activeFiltersCount > 0 && (
-            <span className="w-5 h-5 rounded-full bg-[#155EEF] text-white font-black text-[10px] flex items-center justify-center">
+            <span className="w-6 h-6 rounded-full bg-primary text-white text-xs font-bold flex items-center justify-center tabular">
               {activeFiltersCount}
             </span>
           )}
         </button>
       </div>
 
-      {/* 3. FLIPKART-STYLE SORT BOTTOM SHEET */}
+      {/* Sort sheet */}
       {isSortOpen && (
-        <div className="fixed inset-0 z-[70] bg-black/60 backdrop-blur-xs flex items-end justify-center animate-in fade-in duration-200">
-          <div className="bg-white w-full max-w-lg rounded-t-3xl shadow-2xl p-5 space-y-4 animate-in slide-in-from-bottom duration-200 safe-area-bottom">
-            <div className="flex items-center justify-between pb-3 border-b border-slate-100">
-              <div className="flex items-center gap-2 font-black text-sm text-[#101828]">
-                <ArrowUpDown className="w-4 h-4 text-[#155EEF]" />
-                <span>Sort Products By</span>
-              </div>
+        <div className="fixed inset-0 z-[70] bg-navy-950/60 flex items-end justify-center">
+          <div
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="sort-title"
+            className="rise bg-white w-full max-w-lg rounded-t-3xl px-5 pt-3 pb-[max(env(safe-area-inset-bottom),1.25rem)]"
+          >
+            <div className="flex items-center justify-between border-b-2 border-navy-900 py-2">
+              <h2 id="sort-title" className="text-xl font-extrabold text-navy-900">
+                Sort by
+              </h2>
               <button
                 type="button"
                 onClick={() => setIsSortOpen(false)}
-                className="p-1 rounded-full text-slate-400 hover:text-slate-600"
+                aria-label="Close sort options"
+                className="w-11 h-11 flex items-center justify-center rounded-full text-navy-700 hover:bg-slate-100"
               >
                 <X className="w-5 h-5" />
               </button>
             </div>
 
-            <div className="space-y-1 divide-y divide-slate-100">
-              {sortOptions.map((opt) => {
-                const isSelected = currentSort === opt.id;
-                return (
-                  <button
-                    key={opt.id}
-                    type="button"
-                    onClick={() => handleApplySort(opt.id)}
-                    className="w-full py-3 flex items-center justify-between text-left text-xs font-bold transition-colors hover:text-[#155EEF]"
-                  >
-                    <span className={isSelected ? "text-[#155EEF]" : "text-slate-700"}>
-                      {opt.label}
-                    </span>
-                    <div
-                      className={`w-5 h-5 rounded-full border-2 flex items-center justify-center ${
-                        isSelected
-                          ? "border-[#155EEF] bg-[#155EEF] text-white"
-                          : "border-slate-300"
-                      }`}
-                    >
-                      {isSelected && <Check className="w-3 h-3 stroke-[3]" />}
-                    </div>
-                  </button>
-                );
-              })}
+            <div className="divide-y divide-slate-200">
+              {sortOptions.map((opt) =>
+                option(opt.id, opt.label, currentSort === opt.id, () => handleApplySort(opt.id))
+              )}
             </div>
           </div>
         </div>
       )}
 
-      {/* 4. FLIPKART-STYLE FILTER BOTTOM SHEET (2-Pane Layout) */}
+      {/* Filter sheet */}
       {isFilterOpen && (
-        <div className="fixed inset-0 z-[70] bg-black/60 backdrop-blur-xs flex items-end justify-center animate-in fade-in duration-200">
-          <div className="bg-white w-full max-w-lg rounded-t-3xl shadow-2xl flex flex-col h-[75vh] animate-in slide-in-from-bottom duration-200">
-            {/* Sheet Header */}
-            <div className="flex items-center justify-between p-4 border-b border-slate-100">
-              <div className="flex items-center gap-2">
-                <SlidersHorizontal className="w-4 h-4 text-[#155EEF]" />
-                <h3 className="font-black text-sm text-[#101828]">Filters</h3>
+        <div className="fixed inset-0 z-[70] bg-navy-950/60 flex items-end justify-center">
+          <div
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="filter-title"
+            className="rise bg-white w-full max-w-lg rounded-t-3xl flex flex-col h-[75dvh] overflow-hidden"
+          >
+            <div className="flex items-center justify-between px-5 py-3 border-b-2 border-navy-900">
+              <h2 id="filter-title" className="text-xl font-extrabold text-navy-900">
+                Filters
                 {activeFiltersCount > 0 && (
-                  <span className="px-2 py-0.5 rounded-full bg-[#eff4ff] text-[#155EEF] text-[10px] font-bold">
-                    {activeFiltersCount} Active
-                  </span>
+                  <span className="ml-3 text-sm font-semibold text-primary-700 tabular">{activeFiltersCount} active</span>
                 )}
-              </div>
+              </h2>
 
-              <div className="flex items-center gap-3">
+              <div className="flex items-center gap-1">
                 {(selectedCategory || selectedBrand) && (
                   <button
                     type="button"
@@ -228,7 +216,7 @@ export function ShopFiltersModal({
                       setSelectedCategory(undefined);
                       setSelectedBrand(undefined);
                     }}
-                    className="text-xs font-bold text-red-600 hover:underline"
+                    className="min-h-11 px-3 text-sm font-semibold text-red-700 hover:underline"
                   >
                     Reset
                   </button>
@@ -236,207 +224,72 @@ export function ShopFiltersModal({
                 <button
                   type="button"
                   onClick={() => setIsFilterOpen(false)}
-                  className="p-1 rounded-full text-slate-400 hover:text-slate-600"
+                  aria-label="Close filters"
+                  className="w-11 h-11 flex items-center justify-center rounded-full text-navy-700 hover:bg-slate-100"
                 >
                   <X className="w-5 h-5" />
                 </button>
               </div>
             </div>
 
-            {/* 2-Pane Content Area */}
             <div className="flex-1 flex overflow-hidden">
-              {/* Left Column: Filter Categories */}
-              <div className="w-32 bg-slate-50 border-r border-slate-200 divide-y divide-slate-100 text-xs font-bold overflow-y-auto">
-                <button
-                  type="button"
-                  onClick={() => setActiveTab("category")}
-                  className={`w-full p-3.5 text-left transition-colors relative flex items-center justify-between ${
-                    activeTab === "category"
-                      ? "bg-white text-[#155EEF]"
-                      : "text-slate-600 hover:bg-slate-100"
-                  }`}
-                >
-                  <span>Category</span>
-                  {selectedCategory && (
-                    <span className="w-2 h-2 rounded-full bg-[#155EEF]"></span>
-                  )}
-                </button>
-
-                <button
-                  type="button"
-                  onClick={() => setActiveTab("brand")}
-                  className={`w-full p-3.5 text-left transition-colors relative flex items-center justify-between ${
-                    activeTab === "brand"
-                      ? "bg-white text-[#155EEF]"
-                      : "text-slate-600 hover:bg-slate-100"
-                  }`}
-                >
-                  <span>Brand</span>
-                  {selectedBrand && (
-                    <span className="w-2 h-2 rounded-full bg-[#155EEF]"></span>
-                  )}
-                </button>
-
-                <button
-                  type="button"
-                  onClick={() => setActiveTab("sort")}
-                  className={`w-full p-3.5 text-left transition-colors relative flex items-center justify-between ${
-                    activeTab === "sort"
-                      ? "bg-white text-[#155EEF]"
-                      : "text-slate-600 hover:bg-slate-100"
-                  }`}
-                >
-                  <span>Sort By</span>
-                  {selectedSort !== "latest" && (
-                    <span className="w-2 h-2 rounded-full bg-[#155EEF]"></span>
-                  )}
-                </button>
+              <div className="w-32 shrink-0 bg-slate-50 border-r border-slate-200 overflow-y-auto">
+                {(
+                  [
+                    { id: "category", label: "Category", marked: Boolean(selectedCategory) },
+                    { id: "brand", label: "Brand", marked: Boolean(selectedBrand) },
+                    { id: "sort", label: "Sort by", marked: selectedSort !== "latest" },
+                  ] as const
+                ).map((tab) => (
+                  <button
+                    key={tab.id}
+                    type="button"
+                    onClick={() => setActiveTab(tab.id)}
+                    aria-pressed={activeTab === tab.id}
+                    className={`w-full min-h-14 px-4 text-left text-sm font-semibold flex items-center justify-between border-l-4 ${
+                      activeTab === tab.id
+                        ? "bg-white text-primary border-primary"
+                        : "text-navy-700 border-transparent"
+                    }`}
+                  >
+                    <span>{tab.label}</span>
+                    {tab.marked && <span className="w-2 h-2 rounded-full bg-primary" />}
+                  </button>
+                ))}
               </div>
 
-              {/* Right Column: Options for Selected Tab */}
-              <div className="flex-1 p-4 overflow-y-auto space-y-2 text-xs">
+              <div key={activeTab} className="step-in flex-1 px-4 overflow-y-auto divide-y divide-slate-200">
                 {activeTab === "category" && (
-                  <div className="space-y-1 divide-y divide-slate-100">
-                    <button
-                      type="button"
-                      onClick={() => setSelectedCategory(undefined)}
-                      className="w-full py-2.5 flex items-center justify-between text-left font-semibold"
-                    >
-                      <span className={!selectedCategory ? "text-[#155EEF] font-bold" : "text-slate-700"}>
-                        All Categories
-                      </span>
-                      <div
-                        className={`w-4 h-4 rounded-full border-2 flex items-center justify-center ${
-                          !selectedCategory
-                            ? "border-[#155EEF] bg-[#155EEF] text-white"
-                            : "border-slate-300"
-                        }`}
-                      >
-                        {!selectedCategory && <Check className="w-2.5 h-2.5 stroke-[3]" />}
-                      </div>
-                    </button>
-
-                    {categories.map((c) => {
-                      const isSelected = selectedCategory === c.slug;
-                      return (
-                        <button
-                          key={c.id}
-                          type="button"
-                          onClick={() => setSelectedCategory(c.slug)}
-                          className="w-full py-2.5 flex items-center justify-between text-left font-semibold"
-                        >
-                          <span className={isSelected ? "text-[#155EEF] font-bold" : "text-slate-700"}>
-                            {c.name}
-                          </span>
-                          <div
-                            className={`w-4 h-4 rounded-full border-2 flex items-center justify-center ${
-                              isSelected
-                                ? "border-[#155EEF] bg-[#155EEF] text-white"
-                                : "border-slate-300"
-                            }`}
-                          >
-                            {isSelected && <Check className="w-2.5 h-2.5 stroke-[3]" />}
-                          </div>
-                        </button>
-                      );
-                    })}
-                  </div>
+                  <>
+                    {option("all", "All Categories", !selectedCategory, () => setSelectedCategory(undefined))}
+                    {categories.map((c) =>
+                      option(c.id, c.name, selectedCategory === c.slug, () => setSelectedCategory(c.slug))
+                    )}
+                  </>
                 )}
 
                 {activeTab === "brand" && (
-                  <div className="space-y-1 divide-y divide-slate-100">
-                    <button
-                      type="button"
-                      onClick={() => setSelectedBrand(undefined)}
-                      className="w-full py-2.5 flex items-center justify-between text-left font-semibold"
-                    >
-                      <span className={!selectedBrand ? "text-[#155EEF] font-bold" : "text-slate-700"}>
-                        All Brands
-                      </span>
-                      <div
-                        className={`w-4 h-4 rounded-full border-2 flex items-center justify-center ${
-                          !selectedBrand
-                            ? "border-[#155EEF] bg-[#155EEF] text-white"
-                            : "border-slate-300"
-                        }`}
-                      >
-                        {!selectedBrand && <Check className="w-2.5 h-2.5 stroke-[3]" />}
-                      </div>
-                    </button>
-
-                    {brands.map((b) => {
-                      const isSelected = selectedBrand?.toLowerCase() === b.toLowerCase();
-                      return (
-                        <button
-                          key={b}
-                          type="button"
-                          onClick={() => setSelectedBrand(b)}
-                          className="w-full py-2.5 flex items-center justify-between text-left font-semibold"
-                        >
-                          <span className={isSelected ? "text-[#155EEF] font-bold" : "text-slate-700"}>
-                            {b}
-                          </span>
-                          <div
-                            className={`w-4 h-4 rounded-full border-2 flex items-center justify-center ${
-                              isSelected
-                                ? "border-[#155EEF] bg-[#155EEF] text-white"
-                                : "border-slate-300"
-                            }`}
-                          >
-                            {isSelected && <Check className="w-2.5 h-2.5 stroke-[3]" />}
-                          </div>
-                        </button>
-                      );
-                    })}
-                  </div>
+                  <>
+                    {option("all", "All Brands", !selectedBrand, () => setSelectedBrand(undefined))}
+                    {brands.map((b) =>
+                      option(b, b, selectedBrand?.toLowerCase() === b.toLowerCase(), () => setSelectedBrand(b))
+                    )}
+                  </>
                 )}
 
-                {activeTab === "sort" && (
-                  <div className="space-y-1 divide-y divide-slate-100">
-                    {sortOptions.map((opt) => {
-                      const isSelected = selectedSort === opt.id;
-                      return (
-                        <button
-                          key={opt.id}
-                          type="button"
-                          onClick={() => setSelectedSort(opt.id)}
-                          className="w-full py-2.5 flex items-center justify-between text-left font-semibold"
-                        >
-                          <span className={isSelected ? "text-[#155EEF] font-bold" : "text-slate-700"}>
-                            {opt.label}
-                          </span>
-                          <div
-                            className={`w-4 h-4 rounded-full border-2 flex items-center justify-center ${
-                              isSelected
-                                ? "border-[#155EEF] bg-[#155EEF] text-white"
-                                : "border-slate-300"
-                            }`}
-                          >
-                            {isSelected && <Check className="w-2.5 h-2.5 stroke-[3]" />}
-                          </div>
-                        </button>
-                      );
-                    })}
-                  </div>
-                )}
+                {activeTab === "sort" &&
+                  sortOptions.map((opt) =>
+                    option(opt.id, opt.label, selectedSort === opt.id, () => setSelectedSort(opt.id))
+                  )}
               </div>
             </div>
 
-            {/* Sheet Footer */}
-            <div className="p-3.5 border-t border-slate-200 bg-white flex items-center gap-3 safe-area-bottom">
-              <button
-                type="button"
-                onClick={handleClearAll}
-                className="w-1/3 py-2.5 rounded-xl border border-slate-300 text-slate-700 font-bold text-xs hover:bg-slate-50 transition-colors"
-              >
-                Clear All
+            <div className="px-4 pt-3 pb-[max(env(safe-area-inset-bottom),0.875rem)] border-t border-slate-200 flex items-center gap-3">
+              <button type="button" onClick={handleClearAll} className="btn-secondary w-1/3 !px-3">
+                Clear all
               </button>
-              <button
-                type="button"
-                onClick={handleApplyFilters}
-                className="w-2/3 py-2.5 rounded-xl bg-[#155EEF] hover:bg-[#0040C1] text-white font-bold text-xs shadow-sm transition-all active:scale-95"
-              >
-                Apply Filters
+              <button type="button" onClick={handleApplyFilters} className="btn-primary flex-1">
+                Apply filters
               </button>
             </div>
           </div>

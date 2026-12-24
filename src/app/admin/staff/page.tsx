@@ -1,7 +1,8 @@
 "use client";
 
 import React, { useState, useEffect } from "react";
-import { UserCheck, Plus, X, Loader2 } from "lucide-react";
+import { AdminTitle, Loading, EmptyState } from "@/components/admin/ui";
+import { Plus, X } from "lucide-react";
 
 export default function AdminStaffPage() {
   const [staff, setStaff] = useState<any[]>([]);
@@ -39,6 +40,8 @@ export default function AdminStaffPage() {
         setPhone("");
         setModalOpen(false);
         loadStaff();
+      } else {
+        alert((await res.json().catch(() => null))?.error || "Could not save. Please try again.");
       }
     } catch (e) {
       console.error(e);
@@ -48,91 +51,67 @@ export default function AdminStaffPage() {
   };
 
   return (
-    <div className="space-y-6">
-      <div className="flex justify-between items-center pb-2 border-b border-slate-800">
-        <div>
-          <h1 className="text-2xl font-black text-white tracking-tight">Staff & Technician Roster</h1>
-          <p className="text-xs text-slate-400">
-            Manage certified technicians, pickup agents, and delivery riders.
-          </p>
-        </div>
-        <button
-          onClick={() => setModalOpen(true)}
-          className="px-4 py-2 bg-accent hover:bg-blue-600 text-white rounded-xl text-xs font-bold flex items-center gap-2"
-        >
-          <Plus className="w-4 h-4" />
-          <span>Add Staff</span>
+    <div className="space-y-5">
+      <AdminTitle title="Staff" sub="Manage certified technicians, pickup agents, and delivery riders.">
+        <button type="button" onClick={() => setModalOpen(true)} className="adm-btn adm-btn-primary">
+          <Plus className="h-4 w-4" />
+          Add staff
         </button>
-      </div>
+      </AdminTitle>
 
-      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
-        {staff.map((s) => (
-          <div key={s.id} className="bg-slate-950 p-5 rounded-2xl border border-slate-800 space-y-3">
-            <div className="w-10 h-10 rounded-xl bg-slate-900 flex items-center justify-center font-bold text-accent">
-              {s.name.charAt(0)}
-            </div>
-            <div>
-              <h3 className="font-bold text-white text-sm">{s.name}</h3>
-              <span className="text-[10px] font-bold uppercase px-2 py-0.5 rounded bg-blue-500/10 text-accent">
-                {s.role.replace(/_/g, " ")}
-              </span>
-            </div>
-            <p className="text-xs text-slate-400 font-mono">+91 {s.phone}</p>
-          </div>
-        ))}
-      </div>
+      {loading ? (
+        <Loading />
+      ) : staff.length === 0 ? (
+        <EmptyState title="No staff yet" />
+      ) : (
+        <table className="adm-table">
+          <thead>
+            <tr>
+              <th>Name</th>
+              <th>Role</th>
+              <th>Phone</th>
+            </tr>
+          </thead>
+          <tbody>
+            {staff.map((s) => (
+              <tr key={s.id}>
+                <td className="text-base font-bold text-navy-900 md:text-sm">{s.name}</td>
+                <td data-label="Role">{s.role.replace(/_/g, " ")}</td>
+                <td data-label="Phone"><a href={`tel:${s.phone}`} className="tabular font-semibold text-primary hover:underline">+91 {s.phone}</a></td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      )}
 
       {modalOpen && (
-        <div className="fixed inset-0 z-50 bg-black/75 flex items-center justify-center p-4">
-          <div className="bg-slate-900 border border-slate-800 rounded-3xl w-full max-w-md p-6 space-y-4 text-xs">
-            <div className="flex justify-between items-center pb-2 border-b border-slate-800">
-              <h3 className="text-base font-bold text-white">Add Staff Member</h3>
-              <button onClick={() => setModalOpen(false)} className="text-slate-400">
-                <X className="w-5 h-5" />
+        <div className="adm-overlay fixed inset-0 z-50 flex items-center justify-center bg-navy-950/60 p-4">
+          <div role="dialog" aria-modal="true" aria-labelledby="staff-title" className="adm-dialog w-full max-w-md space-y-4 rounded-2xl bg-white p-5">
+            <div className="flex items-center justify-between">
+              <h2 id="staff-title" className="text-lg font-bold text-navy-900">Add staff member</h2>
+              <button type="button" aria-label="Close" onClick={() => setModalOpen(false)} className="flex h-11 w-11 items-center justify-center rounded-full text-slate-600 hover:bg-slate-100">
+                <X className="h-5 w-5" />
               </button>
             </div>
             <form onSubmit={handleCreateStaff} className="space-y-3">
               <div>
-                <label className="block text-slate-400 font-bold mb-1">Full Name</label>
-                <input
-                  type="text"
-                  required
-                  value={name}
-                  onChange={(e) => setName(e.target.value)}
-                  className="w-full px-3 py-2 rounded-xl bg-slate-800 border border-slate-700 text-white"
-                />
+                <label htmlFor="st-name" className="field-label">Full name</label>
+                <input id="st-name" type="text" required value={name} onChange={(e) => setName(e.target.value)} className="field" />
               </div>
               <div>
-                <label className="block text-slate-400 font-bold mb-1">Phone Number (10 Digits)</label>
-                <input
-                  type="tel"
-                  required
-                  maxLength={10}
-                  value={phone}
-                  onChange={(e) => setPhone(e.target.value)}
-                  className="w-full px-3 py-2 rounded-xl bg-slate-800 border border-slate-700 text-white"
-                />
+                <label htmlFor="st-phone" className="field-label">Phone number (10 digits)</label>
+                <input id="st-phone" type="tel" required maxLength={10} value={phone} onChange={(e) => setPhone(e.target.value)} className="field" />
               </div>
               <div>
-                <label className="block text-slate-400 font-bold mb-1">Role</label>
-                <select
-                  value={role}
-                  onChange={(e) => setRole(e.target.value)}
-                  className="w-full px-3 py-2 rounded-xl bg-slate-800 border border-slate-700 text-white"
-                >
+                <label htmlFor="st-role" className="field-label">Role</label>
+                <select id="st-role" value={role} onChange={(e) => setRole(e.target.value)} className="field">
                   <option value="TECHNICIAN">Technician</option>
                   <option value="PICKUP_AGENT">Pickup Agent</option>
                   <option value="DELIVERY_AGENT">Delivery Agent</option>
                   <option value="MANAGER">Store Manager</option>
                 </select>
               </div>
-              <button
-                type="submit"
-                disabled={saving}
-                className="w-full py-2.5 bg-accent text-white font-bold rounded-xl mt-2"
-              >
-                {saving ? "Saving..." : "Add to Roster"}
-              </button>
+              <button type="submit" disabled={saving} className="adm-btn adm-btn-primary w-full">{saving ? "Saving..." : "Add to roster"}</button>
             </form>
           </div>
         </div>

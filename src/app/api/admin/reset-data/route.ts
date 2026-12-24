@@ -5,7 +5,7 @@ import { getAuthenticatedAdmin } from "@/lib/auth";
 // GET: Summary of operational data vs preserved customer accounts
 export async function GET() {
   try {
-    const admin = await getAuthenticatedAdmin(true);
+    const admin = await getAuthenticatedAdmin();
     if (!admin) {
       return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
     }
@@ -73,7 +73,7 @@ export async function GET() {
   } catch (error: any) {
     console.error("Error fetching reset data summary:", error);
     return NextResponse.json(
-      { error: "Failed to fetch summary data", details: error.message },
+      { error: "Failed to fetch summary data" },
       { status: 500 }
     );
   }
@@ -83,12 +83,12 @@ export async function GET() {
 // Customer accounts, users, addresses, products, settings are STRICTLY PRESERVED
 export async function POST(req: Request) {
   try {
-    const admin = await getAuthenticatedAdmin(true);
+    const admin = await getAuthenticatedAdmin();
     if (!admin) {
       return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
     }
 
-    const body = await req.json().catch(() => ({}));
+    const body = (await req.json().catch(() => null)) || {};
     const confirmation = (body.confirmation || "").toString().trim().toUpperCase();
 
     if (confirmation !== "RESET" && confirmation !== "CONFIRM_RESET_ALL_OPERATIONAL_DATA") {
@@ -178,10 +178,7 @@ export async function POST(req: Request) {
   } catch (error: any) {
     console.error("Error clearing operational data:", error);
     return NextResponse.json(
-      {
-        error: "Failed to reset operational data",
-        details: error.message,
-      },
+      { error: "Failed to reset operational data" },
       { status: 500 }
     );
   }

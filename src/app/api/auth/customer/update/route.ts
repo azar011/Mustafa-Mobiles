@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { getAuthenticatedCustomer } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
+import { readBody, optText, optEmail, apiError } from "@/lib/validate";
 
 export async function PATCH(req: Request) {
   try {
@@ -9,17 +10,12 @@ export async function PATCH(req: Request) {
       return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
     }
 
-    const body = await req.json();
-    const { name, email, phone } = body;
-
-    const data: any = {};
-    if (name?.trim()) data.name = name.trim();
-    if (email?.trim()) data.email = email.trim().toLowerCase();
-    if (phone?.trim()) {
-      const cleanPhone = phone.trim().replace(/\D/g, "").slice(-10);
-      if (cleanPhone.length === 10) data.phone = cleanPhone;
-    }
-
+    const body = await readBody(req);
+    const data: { name?: string; email?: string } = {};
+    const name = optText(body.name, "Name", 80);
+    const email = optEmail(body.email);
+    if (name) data.name = name;
+    if (email) data.email = email;
     const updated = await prisma.customer.update({
       where: { id: session.customerId },
       data,
@@ -27,10 +23,6 @@ export async function PATCH(req: Request) {
 
     return NextResponse.json({ success: true, customer: updated });
   } catch (error: any) {
-    console.error("Update customer error:", error);
-    return NextResponse.json(
-      { error: error.message || "Failed to update profile." },
-      { status: 500 }
-    );
+    return apiError(error, "Failed to update profile.");
   }
 }

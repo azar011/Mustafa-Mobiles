@@ -140,7 +140,7 @@ export function Footer() {
                     href="https://maps.app.goo.gl/b7Yb9sz7X8rMwiSX6"
                     target="_blank"
                     rel="noreferrer"
-                    className="inline-flex items-center gap-1 text-xs text-[#155EEF] font-semibold hover:underline mt-1.5"
+                    className="inline-flex items-center gap-1 text-xs text-[#84adff] font-semibold hover:underline mt-1.5"
                   >
                     Get Google Maps Directions <ExternalLink className="w-3 h-3" />
                   </a>
@@ -167,10 +167,10 @@ export function Footer() {
         </div>
 
         {/* Bottom bar */}
-        <div className="pt-8 flex flex-col sm:flex-row items-center justify-between text-xs text-slate-500 gap-4">
+        <div className="pt-8 flex flex-col sm:flex-row items-center justify-between text-xs text-slate-400 gap-4">
           <p>© {new Date().getFullYear()} Mustafa Mobile. All rights reserved. Prices in INR (₹).</p>
           <div className="flex items-center gap-4">
-            <span className="text-slate-400">Accepted: UPI (Google Pay, PhonePe, Paytm), Debit Card, Credit Card, Net Banking</span>
+            <span className="text-slate-400">Accepted: UPI (Google Pay, PhonePe, Paytm, BHIM)</span>
           </div>
         </div>
       </div>

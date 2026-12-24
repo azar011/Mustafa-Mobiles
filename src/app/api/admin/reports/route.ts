@@ -4,7 +4,7 @@ import { getAuthenticatedAdmin } from "@/lib/auth";
 
 export async function GET(req: Request) {
   try {
-    const admin = await getAuthenticatedAdmin(true);
+    const admin = await getAuthenticatedAdmin();
     if (!admin) {
       return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
     }

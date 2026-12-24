@@ -1,43 +1,15 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
-import jwt from "jsonwebtoken";
+import { getAuthenticatedCustomer } from "@/lib/auth";
+import { readBody, apiError } from "@/lib/validate";
 
-const JWT_SECRET = process.env.JWT_SECRET || "mustafa-mobiles-jwt-secret-key-2026";
-
-async function getCustomerId(req: Request): Promise<string | null> {
-  const cookieHeader = req.headers.get("cookie") || "";
-  const match = cookieHeader.match(/customer_token=([^;]+)/);
-  if (!match) return null;
-
+export async function GET() {
   try {
-    const decoded: any = jwt.verify(match[1], JWT_SECRET);
-    return decoded?.customerId || null;
-  } catch {
-    return null;
-  }
-}
-
-export async function GET(req: Request) {
-  try {
-    const { searchParams } = new URL(req.url);
-    let customerId = searchParams.get("customerId");
-    const phone = searchParams.get("phone");
-
-    if (!customerId) {
-      customerId = await getCustomerId(req);
-    }
-
-    if (!customerId && phone) {
-      const clean = phone.replace(/\D/g, "").slice(-10);
-      const cust = await prisma.customer.findFirst({
-        where: { phone: { contains: clean } },
-      });
-      if (cust) customerId = cust.id;
-    }
-
-    if (!customerId) {
+    const session = await getAuthenticatedCustomer();
+    if (!session) {
       return NextResponse.json({ notifications: [], unreadCount: 0 });
     }
+    const customerId = session.customerId;
 
     const notifications = await prisma.notification.findMany({
       where: { customerId },
@@ -60,28 +32,23 @@ export async function GET(req: Request) {
 
 export async function PATCH(req: Request) {
   try {
-    const body = await req.json();
-    const { id, customerId, markAllRead } = body;
-
-    if (markAllRead && customerId) {
-      await prisma.notification.updateMany({
-        where: { customerId, isRead: false },
-        data: { isRead: true },
-      });
-      return NextResponse.json({ success: true });
+    const session = await getAuthenticatedCustomer();
+    if (!session) {
+      return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
     }
 
-    if (id) {
-      await prisma.notification.update({
-        where: { id },
-        data: { isRead: true },
-      });
-      return NextResponse.json({ success: true });
+    const { id, markAllRead } = await readBody(req);
+    if (!markAllRead && typeof id !== "string") {
+      return NextResponse.json({ error: "Invalid parameters" }, { status: 400 });
     }
 
-    return NextResponse.json({ error: "Invalid parameters" }, { status: 400 });
+    // customerId in the filter means nobody can touch another customer's rows
+    await prisma.notification.updateMany({
+      where: { customerId: session.customerId, ...(markAllRead ? { isRead: false } : { id }) },
+      data: { isRead: true },
+    });
+    return NextResponse.json({ success: true });
   } catch (error: any) {
-    console.error("PATCH /api/notifications error:", error);
-    return NextResponse.json({ error: "Failed to update notification" }, { status: 500 });
+    return apiError(error, "Failed to update notification");
   }
 }

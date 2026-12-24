@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { getAuthenticatedAdmin } from "@/lib/auth";
+import { readBody, text, optText, num, optUrl, apiError } from "@/lib/validate";
 
 export async function PUT(
   req: Request,
@@ -13,24 +14,28 @@ export async function PUT(
     }
 
     const { id } = await params;
-    const body = await req.json();
+    const body = await readBody(req);
+    const has = (key: string) => body[key] !== undefined;
 
     const updated = await prisma.serviceCategory.update({
       where: { id },
       data: {
-        name: body.name,
-        description: body.description,
-        icon: body.imageUrl !== undefined ? body.imageUrl : body.icon,
-        estimatedTurnaround: body.estimatedTurnaround,
-        baseInspectionFee: body.baseInspectionFee !== undefined ? Number(body.baseInspectionFee) : undefined,
-        isActive: body.isActive !== undefined ? Boolean(body.isActive) : undefined,
-        sortOrder: body.sortOrder !== undefined ? Number(body.sortOrder) : undefined,
+        name: has("name") ? text(body.name, "Service name", 80) : undefined,
+        description: has("description") ? text(body.description, "Description", 500) : undefined,
+        // an empty image link falls back to the chosen icon
+        icon: has("imageUrl") || has("icon")
+          ? optUrl(body.imageUrl) || optText(body.icon, "Icon", 1000) || "Wrench"
+          : undefined,
+        estimatedTurnaround: has("estimatedTurnaround") ? optText(body.estimatedTurnaround, "Turnaround", 60) : undefined,
+        baseInspectionFee: has("baseInspectionFee") ? num(body.baseInspectionFee || 0, "Inspection fee", { max: 100_000 }) : undefined,
+        isActive: has("isActive") ? Boolean(body.isActive) : undefined,
+        sortOrder: has("sortOrder") ? num(body.sortOrder || 0, "Sort order", { max: 10_000, int: true }) : undefined,
       },
     });
 
     return NextResponse.json({ success: true, service: updated });
   } catch (error: any) {
-    return NextResponse.json({ error: error?.message || "Failed to update service category" }, { status: 500 });
+    return apiError(error, "Failed to update service category");
   }
 }
 
@@ -66,6 +71,6 @@ export async function DELETE(
     await prisma.serviceCategory.delete({ where: { id } });
     return NextResponse.json({ success: true, message: "Category deleted" });
   } catch (error: any) {
-    return NextResponse.json({ error: "Failed to delete service category" }, { status: 500 });
+    return apiError(error, "Failed to delete service category");
   }
 }

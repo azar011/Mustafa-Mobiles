@@ -101,7 +101,7 @@ export function MobileBottomNav() {
                 className={`w-11 h-11 flex items-center justify-center relative transition-all duration-300 ease-[cubic-bezier(0.34,1.56,0.64,1)] ${
                   item.isActive
                     ? "-translate-y-3.5 text-white scale-110"
-                    : "text-slate-400 group-hover:text-slate-600 scale-100"
+                    : "text-slate-500 group-hover:text-slate-600 scale-100"
                 }`}
               >
                 <Icon
@@ -127,7 +127,7 @@ export function MobileBottomNav() {
                 className={`text-[10px] tracking-tight leading-none whitespace-nowrap -mt-0.5 transition-all duration-300 ${
                   item.isActive
                     ? "font-bold text-[#155EEF] scale-105"
-                    : "font-medium text-slate-400 group-hover:text-slate-600 scale-100"
+                    : "font-medium text-slate-500 group-hover:text-slate-600 scale-100"
                 }`}
               >
                 {item.name}

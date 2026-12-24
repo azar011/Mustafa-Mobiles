@@ -44,6 +44,8 @@ export default {
           500: "#F79009",
           600: "#DC6803",
         },
+        // one step darker so white text on it stays readable
+        emerald: { 600: "#047857" },
         success: {
           DEFAULT: "#12B76A", // Success Green
           50: "#edfcf2",
@@ -56,7 +58,19 @@ export default {
           border: "#E4E7EC",
         }
       },
+      fontFamily: {
+        sans: ["var(--font-body)", "system-ui", "sans-serif"],
+        display: ["var(--font-display)", "var(--font-body)", "sans-serif"],
+      },
+      fontWeight: {
+        black: "750",
+        extrabold: "700",
+        bold: "650",
+      },
       borderRadius: {
+        xl: "0.625rem",
+        "2xl": "0.875rem",
+        "3xl": "1.125rem",
         lg: "var(--radius)",
         md: "calc(var(--radius) - 2px)",
         sm: "calc(var(--radius) - 4px)",

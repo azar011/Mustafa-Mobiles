@@ -1,17 +1,11 @@
+import { PageHeader } from "@/components/PageHeader";
 import React from "react";
 import Link from "next/link";
 import { prisma } from "@/lib/prisma";
 import { formatINR } from "@/lib/utils";
 import { getServiceImage } from "@/lib/images";
-import {
-  Wrench,
-  Clock,
-  ArrowRight,
-  ShieldCheck,
-  CheckCircle2,
-  Truck,
-  Sparkles,
-} from "lucide-react";
+import { Reveal } from "@/components/motion/Reveal";
+import { ArrowRight } from "lucide-react";
 
 export const dynamic = "force-dynamic";
 
@@ -27,102 +21,72 @@ export default async function ServicesPage() {
   const maxRadius = settings?.maxServiceRadiusKm || 20;
 
   return (
-    <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6 sm:py-12 space-y-8 sm:space-y-12">
-      {/* Header */}
-      <div className="text-center max-w-3xl mx-auto space-y-2 sm:space-y-3">
-        <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-[#eff4ff] text-[#155EEF] font-bold text-xs uppercase tracking-wider">
-          <Sparkles className="w-3.5 h-3.5" />
-          Complete Mobile Care
-        </span>
-        <h1 className="text-2xl sm:text-4xl lg:text-5xl font-black text-[#101828] tracking-tight">
-          Mobile Repair & Diagnostic Services
-        </h1>
-        <p className="text-xs sm:text-base text-[#667085] leading-relaxed max-w-2xl mx-auto">
-          Certified chip-level repairs, original component replacements, and comprehensive device revival. Doorstep pickup and return delivery available within {maxRadius} KM of our shop.
-        </p>
-      </div>
+    <div>
+      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 sm:py-12 space-y-10">
+        <PageHeader title="Phone repairs we do">
+          Screen, battery, charging, board and software repairs. We pick up and return within {maxRadius} KM of the shop.
+        </PageHeader>
 
-      {/* Services Grid with Real Photographs */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4 sm:gap-6">
-        {services.map((svc) => {
-          const photoUrl = getServiceImage(svc.slug, svc.icon);
-          return (
-            <div
-              key={svc.id}
-              className="bg-white rounded-2xl border border-slate-200/90 overflow-hidden shadow-xs hover:shadow-lg hover:border-[#155EEF]/50 transition-all flex flex-col justify-between group"
-            >
-              <div>
-                {/* Real Photography Header */}
-                <div className="relative aspect-[16/10] w-full overflow-hidden bg-slate-100">
-                  <img
-                    src={photoUrl}
-                    alt={svc.name}
-                    className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
-                  />
-                  <span className="absolute top-2.5 right-2.5 sm:top-3 sm:right-3 px-2 py-0.5 rounded-md bg-white/95 backdrop-blur-sm text-[10px] font-bold text-[#101828] shadow-xs">
-                    {svc.estimatedTurnaround}
-                  </span>
-                </div>
-
-                {/* Details */}
-                <div className="p-4 sm:p-5">
-                  <h3 className="text-sm sm:text-base font-bold text-[#101828] group-hover:text-[#155EEF] transition-colors">
-                    {svc.name}
-                  </h3>
-                  <p className="text-xs text-[#667085] mt-1.5 sm:mt-2 line-clamp-2 sm:line-clamp-3 leading-relaxed">
-                    {svc.description}
-                  </p>
-                </div>
-              </div>
-
-              {/* Action and pricing info */}
-              <div className="p-4 sm:p-5 pt-2.5 sm:pt-3 border-t border-slate-100 space-y-2.5 sm:space-y-3">
-                <div className="flex items-center justify-between text-xs text-[#667085]">
-                  <span className="flex items-center gap-1 font-medium">
-                    <Clock className="w-3.5 h-3.5 text-[#155EEF]" />
-                    {svc.estimatedTurnaround}
-                  </span>
-                  <span className="font-bold text-[#101828]">
-                    {svc.baseInspectionFee > 0
-                      ? `Fee: ${formatINR(svc.baseInspectionFee)}`
-                      : "Free Inspection"}
-                  </span>
-                </div>
-
+        <ul className="border-t-2 border-navy-900">
+          {services.map((svc) => (
+            <li key={svc.id} className="border-b border-slate-200">
+              <Reveal>
                 <Link
                   href={`/book-service?category=${svc.slug}`}
-                  className="w-full py-2.5 rounded-xl bg-[#155EEF] hover:bg-[#0040C1] text-white font-bold text-xs text-center flex items-center justify-center gap-1.5 transition-colors shadow-xs active:scale-95"
+                  className="group grid grid-cols-[5rem_1fr] sm:grid-cols-[11rem_1fr] lg:grid-cols-[14rem_1fr_15rem] gap-x-4 sm:gap-x-8 gap-y-3 py-6 sm:py-8 items-start"
                 >
-                  <Wrench className="w-3.5 h-3.5" />
-                  <span>Book This Service</span>
-                  <ArrowRight className="w-3.5 h-3.5" />
+                  <div className="aspect-square sm:aspect-[4/3] overflow-hidden rounded-2xl bg-slate-100 lg:row-span-1">
+                    <img
+                      src={getServiceImage(svc.slug, svc.icon)}
+                      alt=""
+                      loading="lazy"
+                      className="w-full h-full object-cover transition-transform duration-500 group-hover:scale-110"
+                    />
+                  </div>
+
+                  <div className="min-w-0">
+                    <h2 className="text-xl sm:text-3xl font-extrabold text-navy-900 group-hover:text-primary transition-colors">
+                      {svc.name}
+                    </h2>
+                    <p className="mt-2 text-sm sm:text-base text-navy-700 max-w-xl leading-relaxed">{svc.description}</p>
+                  </div>
+
+                  <div className="col-span-2 sm:col-span-1 sm:col-start-2 lg:col-start-3 flex flex-wrap lg:flex-col items-center lg:items-end justify-between lg:justify-start gap-x-4 gap-y-2 lg:text-right">
+                    <p className="tabular text-sm text-slate-600">
+                      <span className="block text-base font-bold text-navy-900">
+                        {svc.baseInspectionFee > 0
+                          ? `Fee: ${formatINR(svc.baseInspectionFee)}`
+                          : "Free inspection"}
+                      </span>
+                      {svc.estimatedTurnaround}
+                    </p>
+                    <span className="inline-flex min-h-11 items-center gap-2 text-sm font-semibold text-primary-700 group-hover:underline">
+                      Book this service
+                      <ArrowRight className="w-4 h-4 transition-transform group-hover:translate-x-1" />
+                    </span>
+                  </div>
                 </Link>
-              </div>
-            </div>
-          );
-        })}
+              </Reveal>
+            </li>
+          ))}
+        </ul>
       </div>
 
-      {/* Reassurance Banner */}
-      <div className="bg-[#101828] text-white rounded-3xl p-8 sm:p-10 border border-slate-800 flex flex-col md:flex-row items-center justify-between gap-6 shadow-md">
-        <div className="space-y-2 max-w-xl text-center md:text-left">
-          <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-white/10 text-white text-xs font-semibold">
-            <Truck className="w-3.5 h-3.5 text-[#12B76A]" />
-            <span>Doorstep Pickup & Delivery</span>
+      <section className="bg-navy-950 py-14 lg:py-20">
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 flex flex-col lg:flex-row lg:items-end justify-between gap-8">
+          <div className="max-w-2xl">
+            <h2 className="text-3xl sm:text-4xl font-extrabold text-white">Have an uncommon smartphone problem?</h2>
+            <p className="mt-4 text-slate-300 leading-relaxed">
+              Our master technician handles logic board IC replacements, water damage recovery, and micro-soldering. Book
+              a comprehensive inspection today.
+            </p>
           </div>
-          <h3 className="text-2xl font-black text-white">Have an uncommon smartphone problem?</h3>
-          <p className="text-xs sm:text-sm text-slate-300 leading-relaxed">
-            Our master technician handles logic board IC replacements, water damage recovery, and micro-soldering. Book a comprehensive inspection today.
-          </p>
+          <Link href="/book-service" className="btn-primary shrink-0 !min-h-14 !px-8">
+            Book custom diagnosis
+            <ArrowRight className="w-5 h-5" />
+          </Link>
         </div>
-        <Link
-          href="/book-service"
-          className="px-6 py-3.5 rounded-xl bg-[#155EEF] hover:bg-[#0040C1] text-white font-bold text-sm shadow-sm transition-all shrink-0 active:scale-95 flex items-center gap-2"
-        >
-          <Wrench className="w-4 h-4" />
-          <span>Book Custom Diagnosis</span>
-        </Link>
-      </div>
+      </section>
     </div>
   );
 }

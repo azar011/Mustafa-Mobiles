@@ -7,7 +7,7 @@ export async function GET(req: Request) {
     const orderNumber = searchParams.get("orderNumber")?.trim();
     const phone = searchParams.get("phone")?.trim().replace(/\D/g, "").slice(-10);
 
-    if (!orderNumber || !phone) {
+    if (!orderNumber || !phone || phone.length !== 10) {
       return NextResponse.json(
         { error: "Both Order Number and 10-digit Mobile Number are required." },
         { status: 400 }

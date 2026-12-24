@@ -1,13 +1,14 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { getAuthenticatedAdmin } from "@/lib/auth";
+import { BadInput, text, optText, num, optUpi, apiError } from "@/lib/validate";
 
 export async function POST(
   req: Request,
   { params }: { params: Promise<{ id: string }> }
 ) {
   try {
-    const admin = await getAuthenticatedAdmin(true);
+    const admin = await getAuthenticatedAdmin();
     if (!admin) {
       return NextResponse.json(
         { error: "Unauthorized: Admin privileges required" },
@@ -16,8 +17,15 @@ export async function POST(
     }
 
     const { id } = await params;
-    const body = await req.json().catch(() => ({}));
+    const body = (await req.json().catch(() => null)) || {};
     const { amount, method, refId, notes } = body;
+
+    if (!refId || !String(refId).trim()) {
+      return NextResponse.json(
+        { error: "Send the money first, then enter the UTR / reference number of that transfer." },
+        { status: 400 }
+      );
+    }
 
     const booking = await prisma.serviceBooking.findFirst({
       where: {
@@ -36,42 +44,37 @@ export async function POST(
       return NextResponse.json({ error: "Booking not found" }, { status: 404 });
     }
 
-    const paybackAmount = Number(amount) || booking.pickupFee || 50;
+    const requested = amount === undefined || amount === "" ? null : num(amount, "Refund amount", { min: 1 });
     const paybackMethod = method || "UPI / GPay";
-    const paybackRef = refId ? String(refId).trim() : `UPI-${Date.now().toString().slice(-6)}`;
+    const paybackRef = text(String(refId), "UTR / reference number", 40);
 
-    // Find or create primary payment record for this pickup fee
-    let payment =
-      booking.payments.find((p) => p.paymentType === "PICKUP_FEE") ||
-      booking.payments[0];
+    // Only money that was actually received can be paid back
+    const received = booking.payments.filter((p) => p.status === "SUCCESS" || p.status === "REFUNDED");
+    const payment = received.find((p) => p.paymentType === "PICKUP_FEE") || received[0];
+    if (!payment) {
+      return NextResponse.json({ error: "No received payment to refund on this booking." }, { status: 409 });
+    }
+
+    const paybackAmount = requested ?? Math.min(booking.pickupFee || payment.amount, payment.amount);
+    if (paybackAmount > payment.amount) {
+      throw new BadInput(`Refund cannot be more than the ₹${payment.amount} received.`);
+    }
 
     const resolvedCustomerUpi =
-      body.customerUpiId?.trim() ||
+      optUpi(body.customerUpiId) ||
       booking.customerUpiId ||
       payment?.customerUpiId ||
       (payment?.metadata as any)?.customerUpiId ||
-      (booking.customer?.phone ? `${booking.customer.phone.replace(/\D/g, "")}@upi` : null);
-
-    if (!payment) {
-      payment = await prisma.payment.create({
-        data: {
-          paymentNumber: `MM-PAY-${Date.now().toString().slice(-6)}`,
-          paymentType: "PICKUP_FEE",
-          amount: paybackAmount,
-          currency: "INR",
-          status: "SUCCESS",
-          method: paybackMethod,
-          customerUpiId: resolvedCustomerUpi,
-          bookingId: booking.id,
-        },
-        include: { refunds: true },
-      });
-    }
+      null;
 
     // Find or create refund record
     let refund = await prisma.refund.findFirst({
       where: { paymentId: payment.id },
     });
+
+    if (refund?.status === "PROCESSED") {
+      throw new BadInput("This payment has already been refunded.", 409);
+    }
 
     if (refund) {
       refund = await prisma.refund.update({
@@ -137,10 +140,6 @@ export async function POST(
       payment,
     });
   } catch (error: any) {
-    console.error("Process refund error:", error);
-    return NextResponse.json(
-      { error: error?.message || "Failed to process payback" },
-      { status: 500 }
-    );
+    return apiError(error, "Failed to process the refund");
   }
 }

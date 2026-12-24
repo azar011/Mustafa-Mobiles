@@ -1,9 +1,13 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { getAuthenticatedAdmin } from "@/lib/auth";
+import { BadInput, readBody, text, mobile, optEmail, oneOf, apiError } from "@/lib/validate";
 
 export async function GET() {
   try {
+    if (!(await getAuthenticatedAdmin())) {
+      return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+    }
     const staff = await prisma.staff.findMany({
       orderBy: { name: "asc" },
       include: {
@@ -29,33 +33,23 @@ export async function POST(req: Request) {
       return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
     }
 
-    const { name, phone, email, role } = await req.json();
-    if (!name || !phone || !role) {
-      return NextResponse.json({ error: "Name, phone, and role are required" }, { status: 400 });
+    const body = await readBody(req);
+    const name = text(body.name, "Name", 80);
+    const phone = mobile(body.phone);
+    const email = optEmail(body.email);
+    const role = oneOf(body.role, ["MANAGER", "TECHNICIAN", "PICKUP_AGENT", "DELIVERY_AGENT"] as const, "role");
+
+    if (await prisma.user.findUnique({ where: { phone } })) {
+      throw new BadInput("This mobile number is already in use.", 409);
     }
 
-    const user = await prisma.user.create({
-      data: {
-        name,
-        phone: phone.replace(/\D/g, "").slice(-10),
-        email: email || null,
-        role: "STAFF",
-      },
-    });
-
-    const staff = await prisma.staff.create({
-      data: {
-        userId: user.id,
-        name,
-        phone: phone.replace(/\D/g, "").slice(-10),
-        email: email || null,
-        role,
-        isAvailable: true,
-      },
+    const staff = await prisma.$transaction(async (tx) => {
+      const user = await tx.user.create({ data: { name, phone, email, role: "STAFF" } });
+      return tx.staff.create({ data: { userId: user.id, name, phone, email, role, isAvailable: true } });
     });
 
     return NextResponse.json({ success: true, staff });
   } catch (error: any) {
-    return NextResponse.json({ error: "Failed to create staff member" }, { status: 500 });
+    return apiError(error, "Failed to create staff member");
   }
 }

@@ -12,15 +12,11 @@ import {
   Trash2,
   X,
   Loader2,
-  AlertCircle,
   FileText,
   Send,
   ShieldCheck,
-  Smartphone,
-  Check,
-  ArrowRight,
-  Sparkles,
 } from "lucide-react";
+import { AdminTitle, FilterTabs, StatusChip, Loading, EmptyState } from "@/components/admin/ui";
 
 export default function AdminRepairsPage() {
   const [repairs, setRepairs] = useState<any[]>([]);
@@ -105,7 +101,7 @@ export default function AdminRepairsPage() {
         }),
       });
 
-      if (!qRes.ok) throw new Error("Failed to save quotation.");
+      if (!qRes.ok) throw new Error((await qRes.json().catch(() => null))?.error || "Failed to save quotation.");
 
       // 2. Update status if sending to customer
       const targetStatus = sendToCustomer ? "AWAITING_CUSTOMER_APPROVAL" : "REPAIR_ESTIMATE_PREPARED";
@@ -133,7 +129,7 @@ export default function AdminRepairsPage() {
   // Advance Repair Workflow
   const handleAdvanceStatus = async (bookingId: string, status: string, comment: string) => {
     try {
-      await fetch(`/api/bookings/${bookingId}`, {
+      const res = await fetch(`/api/bookings/${bookingId}`, {
         method: "PATCH",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
@@ -141,6 +137,7 @@ export default function AdminRepairsPage() {
           historyComment: comment,
         }),
       });
+      if (!res.ok) alert((await res.json().catch(() => null))?.error || "Could not update the repair.");
       loadData();
     } catch (e) {
       console.error(e);
@@ -166,72 +163,34 @@ export default function AdminRepairsPage() {
 
   return (
     <div className="space-y-6">
-      {/* Page Header */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-2 border-b border-slate-200">
-        <div>
-          <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-purple-50 text-purple-700 font-bold text-xs uppercase tracking-wider mb-1 border border-purple-200">
-            <Sparkles className="w-3.5 h-3.5" />
-            Step 3: Service & Repairs (Make Service)
-          </div>
-          <h1 className="text-2xl font-black text-[#101828] tracking-tight">
-            Mustafa Mobile Repair Workbench
-          </h1>
-          <p className="text-xs text-[#667085]">
-            Master technician workbench for hardware diagnosis, itemized spare parts quotations, customer approval, and professional chip-level repairs.
-          </p>
-        </div>
-      </div>
+      <AdminTitle title="Repair workbench" sub="Diagnose, quote, get customer approval and repair." />
 
-      {/* Workbench Status Tabs */}
-      <div className="bg-white p-2 rounded-2xl border border-slate-200/90 shadow-xs flex items-center gap-2 overflow-x-auto text-xs font-semibold">
-        {[
+      <FilterTabs
+        value={tab}
+        onChange={(id) => setTab(id as any)}
+        tabs={[
           { id: "IN_SHOP", label: "In Shop / Inspection", count: repairs.filter((r) => ["RECEIVED_AT_SHOP", "UNDER_INSPECTION", "REPAIR_ESTIMATE_PREPARED"].includes(r.status)).length },
           { id: "AWAITING_APPROVAL", label: "Awaiting Customer Approval", count: repairs.filter((r) => r.status === "AWAITING_CUSTOMER_APPROVAL").length },
           { id: "IN_PROGRESS", label: "Approved & In Progress", count: repairs.filter((r) => ["REPAIR_APPROVED", "REPAIR_IN_PROGRESS"].includes(r.status)).length },
           { id: "COMPLETED", label: "Repaired & Ready", count: repairs.filter((r) => ["REPAIR_COMPLETED", "READY_FOR_DELIVERY"].includes(r.status)).length },
-        ].map((t) => {
-          const isActive = tab === t.id;
-          return (
-            <button
-              key={t.id}
-              onClick={() => setTab(t.id as any)}
-              className={`px-4 py-2 rounded-xl flex items-center gap-2 whitespace-nowrap transition-all ${
-                isActive
-                  ? "bg-[#155EEF] text-white font-bold shadow-xs"
-                  : "text-[#344054] hover:bg-slate-50 hover:text-[#101828]"
-              }`}
-            >
-              <span>{t.label}</span>
-              <span className={`px-2 py-0.5 rounded-full text-[10px] font-mono ${isActive ? "bg-white/20 text-white" : "bg-slate-100 text-[#667085]"}`}>
-                {t.count}
-              </span>
-            </button>
-          );
-        })}
-      </div>
+        ].map((t) => ({ id: t.id, label: <>{t.label}<span className="tabular ml-1.5 text-slate-600">{t.count}</span></> }))}
+      />
 
       {/* Repairs Table / Cards */}
-      <div className="bg-white rounded-2xl border border-slate-200/90 shadow-xs overflow-hidden">
+      <div>
         {loading ? (
-          <div className="py-16 text-center text-[#667085]">
-            <Loader2 className="w-8 h-8 animate-spin mx-auto text-[#155EEF]" />
-            <p className="text-xs mt-2">Loading Workbench...</p>
-          </div>
+          <Loading text="Loading Workbench..." />
         ) : filteredRepairs.length === 0 ? (
-          <div className="py-16 text-center text-[#667085] space-y-2">
-            <Wrench className="w-10 h-10 mx-auto text-slate-300" />
-            <p className="font-bold text-sm text-[#101828]">No Devices in this Queue</p>
-            <p className="text-xs">There are no devices currently in this stage of the workbench.</p>
-          </div>
+          <EmptyState title="No Devices in this Queue">There are no devices currently in this stage of the workbench.</EmptyState>
         ) : (
           <div>
             {/* MOBILE WORKBENCH CARDS (Touch-friendly 1-Tap Actions) */}
-            <div className="md:hidden divide-y divide-slate-100">
+            <div className="md:hidden divide-y divide-slate-300 border-t-2 border-navy-900">
               {filteredRepairs.map((r) => (
-                <div key={r.id} className="p-4 space-y-3 bg-white">
+                <div key={r.id} className="rise space-y-2.5 py-4">
                   <div className="flex items-center justify-between">
                     <div>
-                      <span className="font-mono font-bold text-xs text-[#101828]">
+                      <span className="font-mono font-bold text-sm text-[#101828]">
                         {r.bookingNumber}
                       </span>
                       <p className="font-bold text-sm text-[#101828] mt-0.5">
@@ -239,33 +198,31 @@ export default function AdminRepairsPage() {
                       </p>
                     </div>
                     <div className="flex flex-col items-end gap-1">
-                      <span className="px-2.5 py-1 rounded-md bg-[#eff4ff] text-[#155EEF] font-bold text-[10px]">
-                        {r.status.replace(/_/g, " ")}
-                      </span>
+                      <StatusChip status={r.status} />
                       {r.quotation?.totalAmount && (
-                        <span className="font-mono font-bold text-xs text-[#101828]">
+                        <span className="font-mono font-bold text-sm text-[#101828]">
                           {formatINR(r.quotation.totalAmount)}
                         </span>
                       )}
                     </div>
                   </div>
 
-                  <div className="bg-[#f8fafc] p-3 rounded-xl border border-slate-200 text-xs">
+                  <div className="bg-[#f8fafc] p-3 rounded-xl border border-slate-200 text-sm">
                     <p className="font-semibold text-slate-800">{r.problemCategory}</p>
                     {r.problemDescription && (
-                      <p className="text-[#667085] mt-0.5">{r.problemDescription}</p>
+                      <p className="text-slate-600 mt-0.5">{r.problemDescription}</p>
                     )}
                   </div>
 
                   {/* Customer Call & Details */}
-                  <div className="flex items-center justify-between text-xs">
+                  <div className="flex items-center justify-between text-sm">
                     <div>
                       <p className="font-bold text-[#101828]">{r.customer?.name}</p>
-                      <p className="text-[11px] text-[#667085]">{r.customer?.phone}</p>
+                      <p className="text-xs text-slate-600">{r.customer?.phone}</p>
                     </div>
                     <a
                       href={`tel:${r.customer?.phone}`}
-                      className="px-3 py-1.5 rounded-xl bg-emerald-50 hover:bg-emerald-100 text-[#12B76A] font-bold text-xs flex items-center gap-1 border border-emerald-200"
+                      className="adm-btn adm-btn-secondary"
                     >
                       <Phone className="w-3.5 h-3.5" />
                       <span>Call Customer</span>
@@ -277,7 +234,7 @@ export default function AdminRepairsPage() {
                     <button
                       type="button"
                       onClick={() => handleOpenQuotation(r)}
-                      className="flex-1 py-2 px-3 rounded-xl bg-[#eff4ff] hover:bg-[#d1e0ff] text-[#155EEF] font-bold text-xs flex items-center justify-center gap-1.5 border border-[#d1e0ff]"
+                      className="adm-btn adm-btn-secondary flex-1"
                     >
                       <FileText className="w-3.5 h-3.5" />
                       <span>{r.quotation ? "Edit Quote" : "Build Quote"}</span>
@@ -287,7 +244,7 @@ export default function AdminRepairsPage() {
                       <button
                         type="button"
                         onClick={() => handleAdvanceStatus(r.id, "UNDER_INSPECTION", "Inspection commenced on workbench.")}
-                        className="flex-1 py-2 px-3 rounded-xl bg-[#155EEF] active:bg-[#0040C1] text-white font-bold text-xs flex items-center justify-center gap-1.5"
+                        className="adm-btn adm-btn-primary flex-1"
                       >
                         <Clock className="w-3.5 h-3.5" />
                         <span>Start Inspection</span>
@@ -298,7 +255,7 @@ export default function AdminRepairsPage() {
                       <button
                         type="button"
                         onClick={() => handleAdvanceStatus(r.id, "REPAIR_APPROVED", "Customer approved estimate verbally / in store.")}
-                        className="flex-1 py-2 px-3 rounded-xl bg-emerald-600 active:bg-emerald-700 text-white font-bold text-xs flex items-center justify-center gap-1.5"
+                        className="adm-btn adm-btn-success flex-1"
                       >
                         <CheckCircle2 className="w-3.5 h-3.5" />
                         <span>Customer Approved ✓</span>
@@ -309,7 +266,7 @@ export default function AdminRepairsPage() {
                       <button
                         type="button"
                         onClick={() => handleAdvanceStatus(r.id, "REPAIR_IN_PROGRESS", "Repair work commenced on workbench.")}
-                        className="flex-1 py-2 px-3 rounded-xl bg-[#155EEF] active:bg-[#0040C1] text-white font-bold text-xs flex items-center justify-center gap-1.5"
+                        className="adm-btn adm-btn-primary flex-1"
                       >
                         <Wrench className="w-3.5 h-3.5" />
                         <span>Start Repair</span>
@@ -320,7 +277,7 @@ export default function AdminRepairsPage() {
                       <button
                         type="button"
                         onClick={() => handleAdvanceStatus(r.id, "REPAIR_COMPLETED", "Repair and 24-point testing completed.")}
-                        className="flex-1 py-2 px-3 rounded-xl bg-emerald-600 active:bg-emerald-700 text-white font-bold text-xs flex items-center justify-center gap-1.5"
+                        className="adm-btn adm-btn-success flex-1"
                       >
                         <ShieldCheck className="w-3.5 h-3.5" />
                         <span>Mark Repair Done ✓</span>
@@ -330,7 +287,7 @@ export default function AdminRepairsPage() {
                     {["REPAIR_COMPLETED", "READY_FOR_DELIVERY"].includes(r.status) && (
                       <Link
                         href="/admin/delivery"
-                        className="flex-1 py-2 px-3 rounded-xl bg-emerald-50 text-emerald-800 font-bold text-xs flex items-center justify-center gap-1.5 border border-emerald-200"
+                        className="adm-btn adm-btn-secondary flex-1"
                       >
                         <span>Go to Delivery ↗</span>
                       </Link>
@@ -345,7 +302,7 @@ export default function AdminRepairsPage() {
                             handleAdvanceStatus(r.id, "CANCELLED", `Defective Device: ${reason}`);
                           }
                         }}
-                        className="py-2 px-3 rounded-xl border border-red-200 bg-red-50 hover:bg-red-100 text-red-700 font-bold text-xs flex items-center justify-center gap-1"
+                        className="adm-btn adm-btn-danger"
                       >
                         <X className="w-3.5 h-3.5" />
                         <span>Defective / Cancel</span>
@@ -358,47 +315,45 @@ export default function AdminRepairsPage() {
 
             {/* DESKTOP TABLE VIEW */}
             <div className="hidden md:block overflow-x-auto">
-              <table className="w-full text-left text-xs text-[#344054]">
-                <thead className="bg-[#f8fafc] text-[#667085] uppercase text-[10px] tracking-wider border-b border-slate-200">
+              <table className="adm-table">
+                <thead>
                   <tr>
-                    <th className="p-4">Booking ID</th>
-                    <th className="p-4">Device</th>
-                    <th className="p-4">Customer & Phone</th>
-                    <th className="p-4">Reported Issue</th>
-                    <th className="p-4">Stage Status</th>
-                    <th className="p-4">Quotation Total</th>
-                    <th className="p-4 text-right">Workbench Action</th>
+                    <th>Booking ID</th>
+                    <th>Device</th>
+                    <th>Customer & Phone</th>
+                    <th>Reported Issue</th>
+                    <th>Stage Status</th>
+                    <th>Quotation Total</th>
+                    <th className="text-right">Workbench Action</th>
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-slate-100">
+                <tbody>
                   {filteredRepairs.map((r) => (
                     <tr key={r.id} className="hover:bg-slate-50 transition-colors">
-                      <td className="p-4 font-mono font-bold text-[#101828]">{r.bookingNumber}</td>
-                      <td className="p-4">
+                      <td className="font-mono font-bold text-[#101828]">{r.bookingNumber}</td>
+                      <td data-label="Device">
                         <p className="font-bold text-[#101828]">{r.brand} {r.model}</p>
-                        <span className="text-[10px] text-[#667085]">{r.serviceCategory?.name}</span>
+                        <span className="text-xs text-slate-600">{r.serviceCategory?.name}</span>
                       </td>
-                      <td className="p-4">
+                      <td data-label="Customer & Phone">
                         <p className="font-semibold text-[#101828]">{r.customer?.name}</p>
-                        <p className="text-[11px] text-[#667085]">{r.customer?.phone}</p>
+                        <p className="text-xs text-slate-600">{r.customer?.phone}</p>
                       </td>
-                      <td className="p-4">
+                      <td data-label="Reported Issue">
                         <p className="font-medium text-[#101828]">{r.problemCategory}</p>
-                        <p className="text-[11px] text-[#667085] truncate max-w-xs">{r.problemDescription}</p>
+                        <p className="text-xs text-slate-600 truncate max-w-xs">{r.problemDescription}</p>
                       </td>
-                      <td className="p-4">
-                        <span className="px-2.5 py-1 rounded-md bg-[#eff4ff] text-[#155EEF] font-bold text-[10px]">
-                          {r.status.replace(/_/g, " ")}
-                        </span>
+                      <td data-label="Stage Status">
+                        <StatusChip status={r.status} />
                       </td>
-                      <td className="p-4 font-mono font-bold text-[#101828]">
+                      <td data-label="Quotation Total" className="font-mono font-bold text-[#101828]">
                         {r.quotation?.totalAmount ? formatINR(r.quotation.totalAmount) : "Not Created"}
                       </td>
-                      <td className="p-4 text-right space-x-2">
+                      <td className="md:text-right space-x-2">
                         <button
                           type="button"
                           onClick={() => handleOpenQuotation(r)}
-                          className="px-3 py-1.5 rounded-lg bg-[#eff4ff] hover:bg-[#d1e0ff] text-[#155EEF] font-bold text-xs transition-colors"
+                          className="adm-btn adm-btn-secondary"
                         >
                           {r.quotation ? "Edit Quotation" : "Build Quotation"}
                         </button>
@@ -407,7 +362,7 @@ export default function AdminRepairsPage() {
                           <button
                             type="button"
                             onClick={() => handleAdvanceStatus(r.id, "UNDER_INSPECTION", "Inspection commenced on workbench.")}
-                            className="px-3 py-1.5 rounded-lg bg-[#155EEF] hover:bg-[#0040C1] text-white font-bold text-xs"
+                            className="adm-btn adm-btn-primary"
                           >
                             Start Inspection
                           </button>
@@ -417,7 +372,7 @@ export default function AdminRepairsPage() {
                           <button
                             type="button"
                             onClick={() => handleAdvanceStatus(r.id, "REPAIR_APPROVED", "Customer approved estimate verbally / in store.")}
-                            className="px-3 py-1.5 rounded-lg bg-[#12B76A] hover:bg-[#027A48] text-white font-bold text-xs"
+                            className="adm-btn adm-btn-success"
                           >
                             Mark Approved ✓
                           </button>
@@ -427,7 +382,7 @@ export default function AdminRepairsPage() {
                           <button
                             type="button"
                             onClick={() => handleAdvanceStatus(r.id, "REPAIR_IN_PROGRESS", "Repair work commenced on workbench.")}
-                            className="px-3 py-1.5 rounded-lg bg-[#155EEF] hover:bg-[#0040C1] text-white font-bold text-xs"
+                            className="adm-btn adm-btn-primary"
                           >
                             Start Repair
                           </button>
@@ -437,7 +392,7 @@ export default function AdminRepairsPage() {
                           <button
                             type="button"
                             onClick={() => handleAdvanceStatus(r.id, "REPAIR_COMPLETED", "Repair and 24-point testing completed.")}
-                            className="px-3 py-1.5 rounded-lg bg-[#12B76A] hover:bg-[#027A48] text-white font-bold text-xs"
+                            className="adm-btn adm-btn-success"
                           >
                             Mark Completed ✓
                           </button>
@@ -446,7 +401,7 @@ export default function AdminRepairsPage() {
                         {["REPAIR_COMPLETED", "READY_FOR_DELIVERY"].includes(r.status) && (
                           <Link
                             href="/admin/delivery"
-                            className="px-3 py-1.5 rounded-lg bg-[#eff4ff] hover:bg-[#d1e0ff] text-[#155EEF] font-bold text-xs inline-block"
+                            className="adm-btn adm-btn-secondary"
                           >
                             Go to Delivery ↗
                           </Link>
@@ -461,7 +416,7 @@ export default function AdminRepairsPage() {
                                 handleAdvanceStatus(r.id, "CANCELLED", `Defective Device: ${reason}`);
                               }
                             }}
-                            className="px-2.5 py-1.5 rounded-lg border border-red-200 bg-red-50 hover:bg-red-100 text-red-700 font-bold text-xs ml-1"
+                            className="adm-btn adm-btn-danger"
                           >
                             Defective
                           </button>
@@ -478,15 +433,15 @@ export default function AdminRepairsPage() {
 
       {/* ================= QUOTATION BUILDER MODAL ================= */}
       {quotationModalOpen && currentBooking && (
-        <div className="fixed inset-0 z-[60] bg-black/60 backdrop-blur-xs flex items-end sm:items-center justify-center p-0 sm:p-4">
-          <div className="bg-white border-0 sm:border sm:border-slate-200 rounded-none sm:rounded-3xl w-full h-[100dvh] sm:h-auto sm:max-h-[90vh] max-w-2xl shadow-2xl flex flex-col overflow-hidden">
+        <div className="adm-overlay fixed inset-0 z-[60] bg-navy-950/60 flex items-end sm:items-center justify-center p-0 sm:p-4">
+          <div className="adm-dialog bg-white border-0 sm:border sm:border-slate-200 rounded-none sm:rounded-2xl w-full h-[100dvh] sm:h-auto sm:max-h-[90vh] max-w-2xl shadow-2xl flex flex-col overflow-hidden">
             {/* Sticky Modal Header */}
             <div className="flex items-start justify-between gap-3 border-b border-slate-100 px-4 py-3.5 sm:px-6 sm:py-4 shrink-0 bg-white">
               <div className="min-w-0">
-                <h3 className="text-sm sm:text-base font-black text-[#101828] leading-snug">
+                <h3 className="text-sm sm:text-base font-bold text-[#101828] leading-snug">
                   Repair Estimate: #{currentBooking.bookingNumber}
                 </h3>
-                <p className="text-xs text-[#667085] mt-0.5 truncate">
+                <p className="text-sm text-slate-600 mt-0.5 truncate">
                   {currentBooking.brand} {currentBooking.model} • {currentBooking.customer?.name}
                 </p>
               </div>
@@ -504,28 +459,28 @@ export default function AdminRepairsPage() {
             <div className="flex-1 overflow-y-auto px-4 py-4 sm:px-6 space-y-4">
               {/* Inspection Notes */}
               <div>
-                <label className="block text-xs font-bold text-[#344054] mb-1.5">
+                <label htmlFor="admin-repairs-inspection-amp-diagnosti" className="field-label">
                   Inspection &amp; Diagnostic Notes
                 </label>
-                <textarea
+                <textarea id="admin-repairs-inspection-amp-diagnosti"
                   rows={3}
                   value={inspectionNotes}
                   onChange={(e) => setInspectionNotes(e.target.value)}
                   placeholder="e.g. Display glass cracked; digitizer intact; internal frame clean. Requires original AMOLED assembly."
-                  className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm sm:text-xs focus:outline-none focus:ring-2 focus:ring-[#155EEF] text-[#101828] resize-none"
+                  className="field py-3"
                 />
               </div>
 
               {/* Itemized Breakdown */}
               <div className="space-y-3">
                 <div className="flex items-center justify-between gap-2">
-                  <span className="text-xs font-bold text-[#101828]">
+                  <span className="text-sm font-bold text-[#101828]">
                     Parts &amp; Labour Breakdown
                   </span>
                   <button
                     type="button"
                     onClick={handleAddItem}
-                    className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-[#eff4ff] text-xs font-bold text-[#155EEF] hover:bg-[#d1e0ff] transition-colors shrink-0"
+                    className="adm-btn adm-btn-secondary shrink-0"
                   >
                     <Plus className="w-3.5 h-3.5" />
                     <span>Add Item</span>
@@ -543,7 +498,7 @@ export default function AdminRepairsPage() {
                         <select
                           value={item.itemType}
                           onChange={(e) => handleItemChange(idx, "itemType", e.target.value)}
-                          className="flex-1 sm:flex-none sm:w-32 px-3 py-2 sm:py-1.5 rounded-lg border border-slate-300 bg-white text-sm sm:text-xs font-semibold text-[#101828] focus:outline-none focus:ring-2 focus:ring-[#155EEF]"
+                          className="field flex-1"
                         >
                           <option value="PART">Spare Part</option>
                           <option value="LABOUR">Labour</option>
@@ -569,11 +524,11 @@ export default function AdminRepairsPage() {
                           placeholder="Description (e.g. Display Replacement)"
                           value={item.description}
                           onChange={(e) => handleItemChange(idx, "description", e.target.value)}
-                          className="w-full sm:flex-1 min-w-0 px-3 py-2 sm:py-1.5 rounded-lg border border-slate-300 bg-white text-sm sm:text-xs text-[#101828] focus:outline-none focus:ring-2 focus:ring-[#155EEF]"
+                          className="field sm:flex-1"
                         />
 
                         <div className="flex items-center gap-1.5 w-full sm:w-32 px-3 py-2 sm:py-1.5 rounded-lg border border-slate-300 bg-white focus-within:ring-2 focus-within:ring-[#155EEF]">
-                          <span className="text-slate-500 font-bold text-sm sm:text-xs shrink-0">₹</span>
+                          <span className="text-slate-500 font-bold text-sm sm:text-sm shrink-0">₹</span>
                           <input
                             type="number"
                             min={0}
@@ -581,7 +536,7 @@ export default function AdminRepairsPage() {
                             placeholder="0"
                             value={item.unitPrice}
                             onChange={(e) => handleItemChange(idx, "unitPrice", Number(e.target.value))}
-                            className="w-full min-w-0 bg-transparent text-sm sm:text-xs font-bold text-[#101828] focus:outline-none"
+                            className="w-full min-w-0 bg-transparent text-sm sm:text-sm font-bold text-[#101828] focus:outline-none"
                           />
                         </div>
                       </div>
@@ -591,8 +546,8 @@ export default function AdminRepairsPage() {
 
                 {/* Total Calculation Display */}
                 <div className="p-4 bg-[#eff4ff] border border-[#d1e0ff] rounded-2xl flex items-center justify-between gap-2">
-                  <span className="text-xs font-bold text-[#344054]">Total Quotation:</span>
-                  <span className="text-lg sm:text-xl font-black text-[#155EEF]">
+                  <span className="text-sm font-bold text-[#344054]">Total Quotation:</span>
+                  <span className="text-lg sm:text-xl font-bold text-[#155EEF]">
                     {formatINR(calculateSubtotal())}
                   </span>
                 </div>
@@ -605,7 +560,7 @@ export default function AdminRepairsPage() {
                 type="button"
                 disabled={savingQuotation}
                 onClick={() => handleSaveQuotation(false)}
-                className="w-full sm:w-auto px-4 py-3 sm:py-2.5 rounded-xl border border-slate-300 hover:bg-slate-50 text-[#344054] font-bold text-xs text-center"
+                className="adm-btn adm-btn-secondary w-full"
               >
                 Save Draft
               </button>
@@ -614,7 +569,7 @@ export default function AdminRepairsPage() {
                 type="button"
                 disabled={savingQuotation}
                 onClick={() => handleSaveQuotation(true)}
-                className="w-full sm:w-auto px-5 sm:px-6 py-3 sm:py-2.5 rounded-xl bg-[#155EEF] hover:bg-[#0040C1] text-white font-bold text-xs shadow-sm flex items-center justify-center gap-2 active:scale-95 disabled:opacity-50"
+                className="adm-btn adm-btn-primary w-full"
               >
                 {savingQuotation ? (
                   <>

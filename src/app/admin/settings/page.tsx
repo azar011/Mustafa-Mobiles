@@ -2,24 +2,19 @@
 
 import React, { useState, useEffect } from "react";
 import {
-  Settings,
   MapPin,
   Truck,
   CreditCard,
   Phone,
   Save,
   CheckCircle2,
-  ExternalLink,
-  ShieldAlert,
   Loader2,
   Building2,
-  QrCode,
-  Navigation,
   RotateCcw,
-  Trash2,
   AlertTriangle,
   ShieldCheck,
 } from "lucide-react";
+import { AdminTitle } from "@/components/admin/ui";
 import ResetOperationalDataModal from "@/components/admin/ResetOperationalDataModal";
 
 export default function AdminSettingsPage() {
@@ -129,6 +124,8 @@ export default function AdminSettingsPage() {
       if (res.ok) {
         setSaved(true);
         setTimeout(() => setSaved(false), 3000);
+      } else {
+        alert((await res.json().catch(() => null))?.error || "Could not save. Please try again.");
       }
     } catch (e) {
       console.error(e);
@@ -139,133 +136,125 @@ export default function AdminSettingsPage() {
 
   if (loading) {
     return (
-      <div className="py-24 text-center text-slate-400">
+      <div className="py-24 text-center text-slate-500">
         <Loader2 className="w-8 h-8 animate-spin text-[#155EEF] mx-auto" />
-        <p className="text-xs mt-2">Loading system configurations...</p>
+        <p className="text-sm mt-2">Loading system configurations...</p>
       </div>
     );
   }
 
   return (
     <div className="max-w-4xl space-y-6">
-      {/* Header */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-4 border-b border-slate-200">
-        <div>
-          <h1 className="text-2xl font-black text-slate-900 tracking-tight">Website & Shop Settings</h1>
-          <p className="text-xs text-slate-500 mt-0.5">
-            Configure shop coordinates, 20 KM service radius enforcement, pickup fees, and UPI bank settlement.
-          </p>
-        </div>
-
+      <AdminTitle title="Settings" sub="Shop location, 20 KM service radius, pickup fees and UPI settlement.">
         {saved && (
-          <div className="p-3 bg-emerald-50 border border-emerald-200 rounded-2xl text-emerald-800 text-xs font-bold flex items-center gap-2">
-            <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0" />
-            <span>Settings saved successfully!</span>
-          </div>
+          <p role="status" className="step-in flex items-center gap-2 text-sm font-semibold text-emerald-700">
+            <CheckCircle2 className="w-4 h-4 shrink-0" />
+            Settings saved successfully!
+          </p>
         )}
-      </div>
+      </AdminTitle>
 
-      <form onSubmit={handleSave} className="space-y-6 text-xs">
+      <form onSubmit={handleSave} className="space-y-6 text-sm">
         {/* 1. Shop Location & Coordinates */}
-        <div className="bg-white p-6 sm:p-7 rounded-3xl border border-slate-200 shadow-xs space-y-4">
-          <div className="flex items-center gap-2 pb-2 border-b border-slate-100 text-slate-900 font-black text-sm">
+        <div className="ruled space-y-4">
+          <div className="flex items-center gap-2 text-slate-900 font-bold text-lg">
             <MapPin className="w-4 h-4 text-red-500" />
             <span>Shop Reference Point & Google Maps</span>
           </div>
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <div className="sm:col-span-2">
-              <label className="block text-slate-700 font-bold mb-1">Business Shop Name</label>
-              <input
+              <label htmlFor="admin-settings-business-shop-name" className="field-label">Business Shop Name</label>
+              <input id="admin-settings-business-shop-name"
                 type="text"
                 required
                 value={shopName}
                 onChange={(e) => setShopName(e.target.value)}
-                className="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 border border-slate-300 text-slate-900 font-bold focus:ring-2 focus:ring-[#155EEF] focus:outline-none"
+                className="field"
               />
             </div>
 
             <div className="sm:col-span-2">
-              <label className="block text-slate-700 font-bold mb-1">Full Shop Address</label>
-              <textarea
+              <label htmlFor="admin-settings-full-shop-address" className="field-label">Full Shop Address</label>
+              <textarea id="admin-settings-full-shop-address"
                 rows={2}
                 required
                 value={address}
                 onChange={(e) => setAddress(e.target.value)}
-                className="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 border border-slate-300 text-slate-900 focus:ring-2 focus:ring-[#155EEF] focus:outline-none"
+                className="field py-3"
               />
             </div>
 
             <div>
-              <label className="block text-slate-700 font-bold mb-1">Shop Latitude</label>
-              <input
+              <label htmlFor="admin-settings-shop-latitude" className="field-label">Shop Latitude</label>
+              <input id="admin-settings-shop-latitude"
                 type="number"
                 step="any"
                 required
                 value={latitude}
                 onChange={(e) => setLatitude(Number(e.target.value))}
-                className="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 border border-slate-300 text-slate-900 font-mono focus:ring-2 focus:ring-[#155EEF] focus:outline-none"
+                className="field font-mono"
               />
             </div>
 
             <div>
-              <label className="block text-slate-700 font-bold mb-1">Shop Longitude</label>
-              <input
+              <label htmlFor="admin-settings-shop-longitude" className="field-label">Shop Longitude</label>
+              <input id="admin-settings-shop-longitude"
                 type="number"
                 step="any"
                 required
                 value={longitude}
                 onChange={(e) => setLongitude(Number(e.target.value))}
-                className="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 border border-slate-300 text-slate-900 font-mono focus:ring-2 focus:ring-[#155EEF] focus:outline-none"
+                className="field font-mono"
               />
             </div>
 
             <div className="sm:col-span-2">
-              <label className="block text-slate-700 font-bold mb-1">Google Maps URL</label>
-              <input
+              <label htmlFor="admin-settings-google-maps-url" className="field-label">Google Maps URL</label>
+              <input id="admin-settings-google-maps-url"
                 type="url"
                 value={googleMapsUrl}
                 onChange={(e) => setGoogleMapsUrl(e.target.value)}
-                className="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 border border-slate-300 text-slate-900 focus:ring-2 focus:ring-[#155EEF] focus:outline-none"
+                className="field"
               />
             </div>
           </div>
         </div>
 
         {/* 2. Service Coverage & Pickup Limits */}
-        <div className="bg-white p-6 sm:p-7 rounded-3xl border border-slate-200 shadow-xs space-y-4">
-          <div className="flex items-center gap-2 pb-2 border-b border-slate-100 text-slate-900 font-black text-sm">
+        <div className="ruled space-y-4">
+          <div className="flex items-center gap-2 text-slate-900 font-bold text-lg">
             <Truck className="w-4 h-4 text-[#155EEF]" />
             <span>Service Radius & Pickup/Delivery Charges</span>
           </div>
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <div>
-              <label className="block text-slate-700 font-bold mb-1">
+              <label htmlFor="admin-settings-max-service-radius" className="field-label">
                 Max Service Radius (KM) *
               </label>
-              <input
+              <input id="admin-settings-max-service-radius"
                 type="number"
                 required
                 value={maxRadiusKm}
                 onChange={(e) => setMaxRadiusKm(Number(e.target.value))}
-                className="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 border border-slate-300 text-slate-900 font-bold focus:ring-2 focus:ring-[#155EEF] focus:outline-none"
+                className="field"
               />
-              <span className="text-[10px] text-slate-500 mt-1 block">
+              <span className="text-xs text-slate-500 mt-1 block">
                 Default: 20 KM. Strictly enforced on repair pickup and product delivery.
               </span>
             </div>
 
             <div>
               <div className="flex items-center justify-between mb-1">
-                <label className="block text-slate-700 font-bold">
+                <label htmlFor="admin-settings-initial-pickup-fee" className="field-label">
                   Initial Pickup Fee (₹) *
                 </label>
-                <span className="text-[11px] font-bold text-emerald-700 bg-emerald-50 border border-emerald-200 px-2 py-0.5 rounded-md">
+                <span className="text-xs font-bold text-emerald-700 bg-emerald-50 border border-emerald-200 px-2 py-0.5 rounded-md">
                   Active: ₹{pickupFee}
                 </span>
               </div>
-              <input
+              <input id="admin-settings-initial-pickup-fee"
                 type="number"
                 min="0"
                 step="1"
@@ -273,44 +262,44 @@ export default function AdminSettingsPage() {
                 value={pickupFee}
                 onChange={(e) => setPickupFee(Number(e.target.value))}
                 placeholder="e.g. 1"
-                className="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 border border-slate-300 text-slate-900 font-black text-sm text-emerald-700 focus:ring-2 focus:ring-[#155EEF] focus:outline-none"
+                className="field"
               />
-              <span className="text-[10px] text-slate-500 mt-1 block">
+              <span className="text-xs text-slate-500 mt-1 block">
                 Charged initially during doorstep mobile service booking within {maxRadiusKm} KM.
               </span>
             </div>
 
             <div>
               <div className="flex items-center justify-between mb-1">
-                <label className="block text-slate-700 font-bold">Product Delivery Charge (₹)</label>
-                <span className="text-[11px] font-bold text-[#155EEF] bg-blue-50 border border-blue-200 px-2 py-0.5 rounded-md">
+                <label htmlFor="admin-settings-product-delivery-charge" className="field-label">Product Delivery Charge (₹)</label>
+                <span className="text-xs font-bold text-[#155EEF] bg-blue-50 border border-blue-200 px-2 py-0.5 rounded-md">
                   Active: ₹{baseDeliveryFee}
                 </span>
               </div>
-              <input
+              <input id="admin-settings-product-delivery-charge"
                 type="number"
                 min="0"
                 step="1"
                 value={baseDeliveryFee}
                 onChange={(e) => setBaseDeliveryFee(Number(e.target.value))}
-                className="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 border border-slate-300 text-slate-900 font-bold focus:ring-2 focus:ring-[#155EEF] focus:outline-none"
+                className="field"
               />
-              <span className="text-[10px] text-slate-500 mt-1 block">
+              <span className="text-xs text-slate-500 mt-1 block">
                 Added to doorstep product order payments at checkout.
               </span>
             </div>
 
             <div>
-              <label className="block text-slate-700 font-bold mb-1">Free Delivery Threshold (₹)</label>
-              <input
+              <label htmlFor="admin-settings-free-delivery-threshold" className="field-label">Free Delivery Threshold (₹)</label>
+              <input id="admin-settings-free-delivery-threshold"
                 type="number"
                 min="0"
                 step="1"
                 value={freeDeliveryThreshold}
                 onChange={(e) => setFreeDeliveryThreshold(Number(e.target.value))}
-                className="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 border border-slate-300 text-slate-900 focus:ring-2 focus:ring-[#155EEF] focus:outline-none"
+                className="field"
               />
-              <span className="text-[10px] text-slate-500 mt-1 block">
+              <span className="text-xs text-slate-500 mt-1 block">
                 Orders above this amount get FREE delivery. Set to 0 to always charge ₹{baseDeliveryFee}.
               </span>
             </div>
@@ -318,153 +307,153 @@ export default function AdminSettingsPage() {
         </div>
 
         {/* 3. Contact & Store Operating Hours */}
-        <div className="bg-white p-6 sm:p-7 rounded-3xl border border-slate-200 shadow-xs space-y-4">
-          <div className="flex items-center gap-2 pb-2 border-b border-slate-100 text-slate-900 font-black text-sm">
+        <div className="ruled space-y-4">
+          <div className="flex items-center gap-2 text-slate-900 font-bold text-lg">
             <Phone className="w-4 h-4 text-emerald-600" />
             <span>Store Contact & Working Hours</span>
           </div>
 
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
             <div>
-              <label className="block text-slate-700 font-bold mb-1">Phone Helpline</label>
-              <input
+              <label htmlFor="admin-settings-phone-helpline" className="field-label">Phone Helpline</label>
+              <input id="admin-settings-phone-helpline"
                 type="text"
                 value={contactPhone}
                 onChange={(e) => setContactPhone(e.target.value)}
-                className="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 border border-slate-300 text-slate-900 focus:ring-2 focus:ring-[#155EEF] focus:outline-none"
+                className="field"
               />
             </div>
 
             <div>
-              <label className="block text-slate-700 font-bold mb-1">WhatsApp Number</label>
-              <input
+              <label htmlFor="admin-settings-whatsapp-number" className="field-label">WhatsApp Number</label>
+              <input id="admin-settings-whatsapp-number"
                 type="text"
                 value={whatsappNumber}
                 onChange={(e) => setWhatsappNumber(e.target.value)}
-                className="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 border border-slate-300 text-slate-900 focus:ring-2 focus:ring-[#155EEF] focus:outline-none"
+                className="field"
               />
             </div>
 
             <div>
-              <label className="block text-slate-700 font-bold mb-1">Support Email</label>
-              <input
+              <label htmlFor="admin-settings-support-email" className="field-label">Support Email</label>
+              <input id="admin-settings-support-email"
                 type="email"
                 value={contactEmail}
                 onChange={(e) => setContactEmail(e.target.value)}
-                className="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 border border-slate-300 text-slate-900 focus:ring-2 focus:ring-[#155EEF] focus:outline-none"
+                className="field"
               />
             </div>
 
             <div className="sm:col-span-3">
-              <label className="block text-slate-700 font-bold mb-1">Store Working Hours</label>
-              <input
+              <label htmlFor="admin-settings-store-working-hours" className="field-label">Store Working Hours</label>
+              <input id="admin-settings-store-working-hours"
                 type="text"
                 value={workingHours}
                 onChange={(e) => setWorkingHours(e.target.value)}
-                className="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 border border-slate-300 text-slate-900 focus:ring-2 focus:ring-[#155EEF] focus:outline-none"
+                className="field"
               />
             </div>
           </div>
         </div>
 
         {/* 4. Settlement Bank Account & Business UPI */}
-        <div className="bg-white p-6 sm:p-7 rounded-3xl border border-slate-200 shadow-xs space-y-4">
-          <div className="flex items-center gap-2 pb-2 border-b border-slate-100 text-slate-900 font-black text-sm">
+        <div className="ruled space-y-4">
+          <div className="flex items-center gap-2 text-slate-900 font-bold text-lg">
             <Building2 className="w-4 h-4 text-emerald-600" />
             <span>Bank Settlement Account & Business UPI</span>
           </div>
-          <p className="text-xs text-slate-500">
+          <p className="text-sm text-slate-500">
             All customer payments (pickup fees, quotation balance, and product orders) dynamically display this UPI ID and bank account.
           </p>
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <div>
-              <label className="block text-slate-700 font-bold mb-1">Account Holder Name</label>
-              <input
+              <label htmlFor="admin-settings-account-holder-name" className="field-label">Account Holder Name</label>
+              <input id="admin-settings-account-holder-name"
                 type="text"
                 required
                 value={bankAccountName}
                 onChange={(e) => setBankAccountName(e.target.value)}
                 placeholder="Mustafa Mobile"
-                className="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 border border-slate-300 text-slate-900 font-bold focus:ring-2 focus:ring-[#155EEF] focus:outline-none"
+                className="field"
               />
             </div>
 
             <div>
-              <label className="block text-slate-700 font-bold mb-1">Bank Name</label>
-              <input
+              <label htmlFor="admin-settings-bank-name" className="field-label">Bank Name</label>
+              <input id="admin-settings-bank-name"
                 type="text"
                 required
                 value={bankName}
                 onChange={(e) => setBankName(e.target.value)}
                 placeholder="City Union Bank"
-                className="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 border border-slate-300 text-slate-900 font-bold focus:ring-2 focus:ring-[#155EEF] focus:outline-none"
+                className="field"
               />
             </div>
 
             <div>
-              <label className="block text-slate-700 font-bold mb-1">Bank Account Number</label>
-              <input
+              <label htmlFor="admin-settings-bank-account-number" className="field-label">Bank Account Number</label>
+              <input id="admin-settings-bank-account-number"
                 type="text"
                 required
                 value={bankAccountNumber}
                 onChange={(e) => setBankAccountNumber(e.target.value)}
                 placeholder="500101013142921"
-                className="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 border border-slate-300 text-slate-900 font-mono focus:ring-2 focus:ring-[#155EEF] focus:outline-none"
+                className="field font-mono"
               />
             </div>
 
             <div>
-              <label className="block text-slate-700 font-bold mb-1">IFSC Code</label>
-              <input
+              <label htmlFor="admin-settings-ifsc-code" className="field-label">IFSC Code</label>
+              <input id="admin-settings-ifsc-code"
                 type="text"
                 required
                 value={bankIfsc}
                 onChange={(e) => setBankIfsc(e.target.value.toUpperCase())}
                 placeholder="CIUB0000026"
-                className="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 border border-slate-300 text-slate-900 font-mono uppercase focus:ring-2 focus:ring-[#155EEF] focus:outline-none"
+                className="field font-mono"
               />
             </div>
 
             <div>
-              <label className="block text-slate-700 font-bold mb-1">Branch Name</label>
-              <input
+              <label htmlFor="admin-settings-branch-name" className="field-label">Branch Name</label>
+              <input id="admin-settings-branch-name"
                 type="text"
                 value={bankBranch}
                 onChange={(e) => setBankBranch(e.target.value)}
                 placeholder="Manapparai"
-                className="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 border border-slate-300 text-slate-900 focus:ring-2 focus:ring-[#155EEF] focus:outline-none"
+                className="field"
               />
             </div>
 
             <div>
-              <label className="block text-slate-700 font-bold mb-1">Business UPI ID / VPA</label>
-              <input
+              <label htmlFor="admin-settings-business-upi-id--vpa" className="field-label">Business UPI ID / VPA</label>
+              <input id="admin-settings-business-upi-id--vpa"
                 type="text"
                 required
                 value={businessUpiId}
                 onChange={(e) => setBusinessUpiId(e.target.value)}
                 placeholder="azar1823@slc"
-                className="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 border border-slate-300 text-[#155EEF] font-mono font-bold focus:ring-2 focus:ring-[#155EEF] focus:outline-none"
+                className="field font-mono"
               />
             </div>
           </div>
         </div>
 
         {/* 5. Payment Gateway Settings */}
-        <div className="bg-white p-6 sm:p-7 rounded-3xl border border-slate-200 shadow-xs space-y-4">
-          <div className="flex items-center gap-2 pb-2 border-b border-slate-100 text-slate-900 font-black text-sm">
+        <div className="ruled space-y-4">
+          <div className="flex items-center gap-2 text-slate-900 font-bold text-lg">
             <CreditCard className="w-4 h-4 text-[#155EEF]" />
             <span>Payment Gateway Integration</span>
           </div>
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <div>
-              <label className="block text-slate-700 font-bold mb-1">Gateway Provider</label>
-              <select
+              <label htmlFor="admin-settings-gateway-provider" className="field-label">Gateway Provider</label>
+              <select id="admin-settings-gateway-provider"
                 value={paymentGateway}
                 onChange={(e) => setPaymentGateway(e.target.value)}
-                className="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 border border-slate-300 text-slate-900 font-semibold focus:ring-2 focus:ring-[#155EEF] focus:outline-none"
+                className="field"
               >
                 <option value="RAZORPAY">Razorpay</option>
                 <option value="CASHFREE">Cashfree Payments</option>
@@ -472,23 +461,23 @@ export default function AdminSettingsPage() {
             </div>
 
             <div>
-              <label className="block text-slate-700 font-bold mb-1">Merchant Key ID</label>
-              <input
+              <label htmlFor="admin-settings-merchant-key-id" className="field-label">Merchant Key ID</label>
+              <input id="admin-settings-merchant-key-id"
                 type="text"
                 value={razorpayKeyId}
                 onChange={(e) => setRazorpayKeyId(e.target.value)}
-                className="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 border border-slate-300 text-slate-900 font-mono focus:ring-2 focus:ring-[#155EEF] focus:outline-none"
+                className="field font-mono"
               />
             </div>
 
             <div className="sm:col-span-2">
-              <label className="block text-slate-700 font-bold mb-1">Key Secret</label>
-              <input
+              <label htmlFor="admin-settings-key-secret" className="field-label">Key Secret</label>
+              <input id="admin-settings-key-secret"
                 type="password"
                 value={razorpayKeySecret}
                 onChange={(e) => setRazorpayKeySecret(e.target.value)}
                 placeholder="••••••••••••••••••••••••"
-                className="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 border border-slate-300 text-slate-900 font-mono focus:ring-2 focus:ring-[#155EEF] focus:outline-none"
+                className="field font-mono"
               />
             </div>
 
@@ -510,7 +499,7 @@ export default function AdminSettingsPage() {
         <button
           type="submit"
           disabled={saving}
-          className="px-8 py-3.5 bg-[#155EEF] hover:bg-blue-700 text-white font-bold rounded-xl shadow-xs transition-colors flex items-center gap-2"
+          className="adm-btn adm-btn-primary"
         >
           <Save className="w-4 h-4" />
           <span>{saving ? "Saving Changes..." : "Save Business Settings"}</span>
@@ -518,22 +507,22 @@ export default function AdminSettingsPage() {
       </form>
 
       {/* 6. Danger Zone: Operational Data Reset */}
-      <div className="bg-red-50/60 p-6 sm:p-7 rounded-3xl border-2 border-red-200/80 shadow-xs space-y-4 mt-8">
-        <div className="flex items-center gap-2 pb-2 border-b border-red-200 text-red-900 font-black text-sm">
+      <div className="mt-8 space-y-4 rounded-2xl border border-red-300 bg-red-50 p-4 sm:p-6">
+        <div className="flex items-center gap-2 pb-2 border-b border-red-200 text-red-900 font-bold text-sm">
           <AlertTriangle className="w-4 h-4 text-red-600" />
-          <span>Danger Zone • Reset Operational Lifecycle Data</span>
+          <span>Danger zone: reset operational data</span>
         </div>
 
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
           <div className="space-y-2 max-w-2xl">
-            <h3 className="font-black text-slate-900 text-base">
+            <h3 className="font-bold text-slate-900 text-base">
               Clear All Orders & Service Bookings to Start from Beginning
             </h3>
-            <p className="text-xs text-slate-600 leading-relaxed">
+            <p className="text-sm text-slate-600 leading-relaxed">
               Permanently wipe all operational service requests, repair quotes, doorstep pickups, return deliveries,
               chat history, and payment records to reset your store workflow fresh.
             </p>
-            <div className="flex items-center gap-2 text-xs font-bold text-emerald-800 bg-emerald-100/70 px-3 py-1.5 rounded-xl border border-emerald-300 w-fit">
+            <div className="flex items-center gap-2 text-sm font-bold text-emerald-800 bg-emerald-100/70 px-3 py-1.5 rounded-xl border border-emerald-300 w-fit">
               <ShieldCheck className="w-4 h-4 text-emerald-600 shrink-0" />
               <span>Customer accounts, login profiles & saved addresses are strictly preserved!</span>
             </div>
@@ -542,7 +531,7 @@ export default function AdminSettingsPage() {
           <button
             type="button"
             onClick={() => setIsResetModalOpen(true)}
-            className="px-6 py-3.5 bg-red-600 hover:bg-red-700 text-white font-bold text-xs rounded-xl shadow-md shadow-red-200 transition-all flex items-center gap-2 shrink-0 self-start sm:self-center cursor-pointer"
+            className="adm-btn adm-btn-destroy max-w-full whitespace-normal py-2 text-center shrink-0 self-start sm:self-center"
           >
             <RotateCcw className="w-4 h-4" />
             <span>Clear Operational Data & Start Fresh</span>

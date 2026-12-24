@@ -1,0 +1,62 @@
+/* Admin-only pieces: one button, one chip, one table, one dialog. */
+.adm-btn {
+  @apply inline-flex min-h-11 items-center justify-center gap-1.5 whitespace-nowrap rounded-full border border-transparent px-4 text-sm font-semibold transition-colors disabled:pointer-events-none disabled:opacity-50;
+}
+/* a full-width label may take two lines on a small phone instead of spilling out */
+.adm-btn.w-full { @apply whitespace-normal py-2 text-center leading-snug; }
+.adm-btn-primary { @apply bg-primary text-white hover:bg-primary-700; }
+.adm-btn-secondary { @apply border-slate-300 bg-white text-navy-900 hover:border-navy-900; }
+.adm-btn-success { @apply bg-emerald-700 text-white hover:bg-emerald-800; }
+.adm-btn-destroy { @apply bg-red-700 text-white hover:bg-red-800; }
+.adm-btn-danger { @apply border-red-300 bg-white text-red-700 hover:bg-red-50; }
+
+.adm-chip {
+  @apply inline-flex items-center gap-1.5 whitespace-nowrap rounded-md px-2 py-0.5 text-xs font-semibold leading-5;
+}
+.adm-chip::before { content: ""; width: 6px; height: 6px; border-radius: 999px; background: currentColor; flex: none; }
+.adm-chip-green { @apply bg-emerald-50 text-emerald-800; }
+.adm-chip-amber { @apply bg-amber-50 text-amber-800; }
+.adm-chip-red { @apply bg-red-50 text-red-700; }
+.adm-chip-blue { @apply bg-primary-50 text-primary-700; }
+.adm-chip-slate { @apply bg-slate-100 text-slate-700; }
+
+.adm-table { @apply w-full text-left text-sm text-slate-700; }
+.adm-table th { @apply border-b-2 border-navy-900 px-3 py-2.5 text-sm font-semibold text-navy-900; }
+.adm-table td { @apply px-3 py-3 align-top; }
+.adm-table tbody tr { @apply border-b border-slate-200 transition-colors; animation: rise 0.35s cubic-bezier(0.2, 0.9, 0.3, 1) both; }
+.adm-table tbody tr:hover { @apply bg-slate-50; }
+
+/* Phone: each row becomes a stacked record, labelled from data-label */
+@media (max-width: 767px) {
+  .adm-table, .adm-table tbody, .adm-table tr, .adm-table td { display: block; width: 100%; }
+  .adm-table thead { display: none; }
+  .adm-table tbody tr { padding: 10px 0; border-bottom: 1px solid #cbd5e1; }
+  .adm-table tbody tr:first-child { border-top: 2px solid #101828; }
+  .adm-table td { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 4px 12px; padding: 4px 0; text-align: right; }
+  .adm-table td[data-label]::before { content: attr(data-label); color: #475569; font-weight: 500; text-align: left; }
+  .adm-table td:not([data-label]) { justify-content: flex-start; text-align: left; }
+}
+
+/* Comfortable to thumb, and no zoom on focus */
+@media (max-width: 1023px) {
+  .admin-root button,
+  .admin-root select,
+  .admin-root input:not([type="checkbox"]):not([type="radio"]):not([type="file"]) { min-height: 44px; }
+  /* not .adm-btn: a min-width there would let a flex row squeeze it narrower than its own label */
+  .admin-root button:not(.adm-btn) { min-width: 44px; }
+  .admin-root input,
+  .admin-root select,
+  .admin-root textarea { font-size: 16px; }
+}
+
+/* Dialogs: fade in; on a phone they rise from the bottom edge */
+@keyframes adm-fade { from { opacity: 0; } }
+@keyframes adm-up { from { opacity: 0; transform: translateY(24px); } }
+@keyframes adm-drawer { from { transform: translateX(-100%); } }
+.adm-overlay, .adm-overlay-fade { animation: adm-fade 0.2s ease-out both; }
+.adm-dialog { animation: adm-up 0.3s cubic-bezier(0.2, 0.9, 0.3, 1) both; }
+.adm-drawer { animation: adm-drawer 0.25s cubic-bezier(0.2, 0.9, 0.3, 1) both; }
+@media (max-width: 639px) {
+  .adm-overlay.adm-overlay { align-items: flex-end; padding: 0; }
+  .adm-dialog.adm-dialog { max-width: 100%; max-height: 92dvh; overflow-y: auto; margin: 0; border-radius: 14px 14px 0 0; padding-bottom: max(16px, env(safe-area-inset-bottom)); }
+}

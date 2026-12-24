@@ -221,11 +221,11 @@ export function FloatingContact() {
             {/* Booking / Order Selector */}
             {customer && (bookings.length > 0 || orders.length > 0) && (
               <div className="space-y-1.5">
-                <label className="text-[11px] font-bold text-slate-700 flex items-center gap-1.5">
+                <label htmlFor="floatingcontact-related-service--order" className="text-[11px] font-bold text-slate-700 flex items-center gap-1.5">
                   <Wrench className="w-3.5 h-3.5 text-emerald-600" />
                   <span>Related Service / Order</span>
                 </label>
-                <select
+                <select id="floatingcontact-related-service--order"
                   value={selectedRef}
                   onChange={(e) => setSelectedRef(e.target.value)}
                   className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 bg-white text-sm lg:text-xs text-[#101828] font-medium focus:outline-none focus:ring-2 focus:ring-emerald-500"
@@ -280,7 +280,7 @@ export function FloatingContact() {
             {/* Message Input */}
             <div className="space-y-1.5">
               <div className="flex items-center justify-between">
-                <label className="text-[11px] font-bold text-slate-600">
+                <label htmlFor="floatingcontact-your-message" className="text-[11px] font-bold text-slate-600">
                   Your message
                 </label>
                 {question && (
@@ -293,7 +293,7 @@ export function FloatingContact() {
                   </button>
                 )}
               </div>
-              <textarea
+              <textarea id="floatingcontact-your-message"
                 rows={3}
                 value={question}
                 onChange={(e) => setQuestion(e.target.value)}
@@ -324,7 +324,7 @@ export function FloatingContact() {
       <button
         type="button"
         onClick={() => setIsOpen((prev) => !prev)}
-        className="fixed bottom-[calc(5.75rem+env(safe-area-inset-bottom,0px))] right-4 lg:bottom-6 lg:right-6 z-40 flex items-center justify-center lg:gap-2.5 w-12 h-12 lg:w-auto lg:h-auto lg:pl-2 lg:pr-4 lg:py-2 rounded-full bg-[#25D366] lg:bg-[#101828] hover:bg-[#1EB958] lg:hover:bg-slate-900 text-white shadow-xl shadow-emerald-600/30 lg:shadow-slate-900/25 ring-2 ring-white lg:ring-0 lg:border lg:border-slate-700/80 transition-all duration-200 hover:scale-105 active:scale-95"
+        className={`${pathname.startsWith("/shop/") || pathname === "/cart" ? "max-lg:!bottom-40" : ""} fixed bottom-[calc(5.75rem+env(safe-area-inset-bottom,0px))] right-4 lg:bottom-6 lg:right-6 z-40 flex items-center justify-center lg:gap-2.5 w-12 h-12 lg:w-auto lg:h-auto lg:pl-2 lg:pr-4 lg:py-2 rounded-full bg-[#25D366] lg:bg-[#101828] hover:bg-[#1EB958] lg:hover:bg-slate-900 text-white shadow-xl shadow-emerald-600/30 lg:shadow-slate-900/25 ring-2 ring-white lg:ring-0 lg:border lg:border-slate-700/80 transition-all duration-200 hover:scale-105 active:scale-95`}
         aria-label="WhatsApp Support"
         title="WhatsApp Support"
       >

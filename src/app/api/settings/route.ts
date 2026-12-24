@@ -1,6 +1,15 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { getAuthenticatedAdmin } from "@/lib/auth";
+import { BadInput, readBody, text, optText, num, optEmail, optUrl, apiError } from "@/lib/validate";
+
+// Gateway secrets never leave the server; bank numbers are for the admin screen only
+function forClient(settings: any, isAdmin: boolean) {
+  const { razorpayKeySecret, cashfreeSecretKey, ...safe } = settings;
+  if (isAdmin) return safe;
+  const { bankAccountNumber, bankIfsc, bankBranch, cashfreeAppId, ...pub } = safe;
+  return pub;
+}
 
 export async function GET() {
   try {
@@ -9,31 +18,11 @@ export async function GET() {
     });
 
     if (!settings) {
-      settings = await prisma.businessSettings.create({
-        data: {
-          id: "default",
-          shopName: "Mustafa Mobile",
-          address: "53, Moti Bunglow Main Road, Shivaji Nagar, Itawa, Dewas - 455001, Madhya Pradesh, India",
-          latitude: 22.9654,
-          longitude: 76.0534,
-          googleMapsUrl: "https://maps.app.goo.gl/FpQ74kbyTEPokhEh9",
-          maxServiceRadiusKm: 20.0,
-          pickupFee: 50.0,
-          baseDeliveryFee: 40.0,
-          freeDeliveryThreshold: 999.0,
-          contactPhone: "+91 98260 12345",
-          whatsappNumber: "+91 98260 12345",
-          contactEmail: "support@mustafamobile.com",
-          workingHours: "Mon - Sat: 9:30 AM - 9:00 PM, Sun: 10:00 AM - 7:00 PM",
-          paymentGateway: "RAZORPAY",
-          isPaymentTestMode: true,
-          razorpayKeyId: "rzp_test_mustafamobile",
-          isStorePickupEnabled: true,
-        },
-      });
+      // the schema defaults hold the Trichy shop details
+      settings = await prisma.businessSettings.create({ data: { id: "default" } });
     }
 
-    return NextResponse.json({ settings });
+    return NextResponse.json({ settings: forClient(settings, Boolean(await getAuthenticatedAdmin())) });
   } catch (error: any) {
     return NextResponse.json({ error: "Failed to fetch settings" }, { status: 500 });
   }
@@ -41,54 +30,50 @@ export async function GET() {
 
 export async function PUT(req: Request) {
   try {
-    const admin = await getAuthenticatedAdmin(true);
+    const admin = await getAuthenticatedAdmin();
     if (!admin) {
       return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
     }
 
-    const body = await req.json();
+    const body = await readBody(req);
+    const data: Record<string, any> = {};
+    const has = (key: string) => body[key] !== undefined && body[key] !== null;
+    const put = (key: string, read: (value: unknown) => unknown) => {
+      if (has(key)) data[key] = read(body[key]);
+    };
+
+    for (const [key, label] of [["shopName", "Shop name"], ["address", "Address"], ["contactPhone", "Contact phone"],
+      ["whatsappNumber", "WhatsApp number"], ["workingHours", "Working hours"]] as const) {
+      put(key, (v) => text(v, label, 500));
+    }
+    put("latitude", (v) => num(v, "Latitude", { min: -90, max: 90 }));
+    put("longitude", (v) => num(v, "Longitude", { min: -180, max: 180 }));
+    put("maxServiceRadiusKm", (v) => num(v, "Service radius (KM)", { min: 1, max: 500 }));
+    put("pickupFee", (v) => num(v, "Pickup fee", { max: 10_000 }));
+    put("baseDeliveryFee", (v) => num(v, "Delivery fee", { max: 10_000 }));
+    put("freeDeliveryThreshold", (v) => num(v, "Free delivery amount", { max: 1_000_000 }));
+    put("contactEmail", (v) => optEmail(v) || "");
+    put("googleMapsUrl", (v) => optUrl(v, "Google Maps link"));
+    put("businessUpiId", (v) => {
+      const id = text(v, "UPI ID", 100);
+      if (!/^[\w.-]{2,}@[a-zA-Z][\w.-]*$/.test(id)) throw new BadInput("Enter a valid UPI ID, like name@bank.");
+      return id;
+    });
+    for (const key of ["paymentGateway", "razorpayKeyId", "cashfreeAppId", "bankAccountName", "bankAccountNumber",
+      "bankName", "bankIfsc", "bankBranch", "termsAndConditions", "returnPolicy"]) {
+      put(key, (v) => optText(v, key, 3000));
+    }
+    for (const key of ["isPaymentTestMode", "isStorePickupEnabled"]) put(key, Boolean);
+    for (const key of ["razorpayKeySecret", "cashfreeSecretKey"]) if (body[key]) put(key, (v) => text(v, key, 200));
 
     const updated = await prisma.businessSettings.upsert({
       where: { id: "default" },
-      update: {
-        shopName: body.shopName,
-        address: body.address,
-        latitude: body.latitude !== undefined ? Number(body.latitude) : undefined,
-        longitude: body.longitude !== undefined ? Number(body.longitude) : undefined,
-        googleMapsUrl: body.googleMapsUrl,
-        maxServiceRadiusKm: body.maxServiceRadiusKm !== undefined ? Number(body.maxServiceRadiusKm) : undefined,
-        pickupFee: body.pickupFee !== undefined ? Number(body.pickupFee) : undefined,
-        baseDeliveryFee: body.baseDeliveryFee !== undefined ? Number(body.baseDeliveryFee) : undefined,
-        freeDeliveryThreshold: body.freeDeliveryThreshold !== undefined ? Number(body.freeDeliveryThreshold) : undefined,
-        contactPhone: body.contactPhone,
-        whatsappNumber: body.whatsappNumber,
-        contactEmail: body.contactEmail,
-        workingHours: body.workingHours,
-        paymentGateway: body.paymentGateway,
-        isPaymentTestMode: body.isPaymentTestMode !== undefined ? Boolean(body.isPaymentTestMode) : undefined,
-        razorpayKeyId: body.razorpayKeyId,
-        razorpayKeySecret: body.razorpayKeySecret,
-        cashfreeAppId: body.cashfreeAppId,
-        cashfreeSecretKey: body.cashfreeSecretKey,
-        bankAccountName: body.bankAccountName,
-        bankAccountNumber: body.bankAccountNumber,
-        bankName: body.bankName,
-        bankIfsc: body.bankIfsc,
-        bankBranch: body.bankBranch,
-        businessUpiId: body.businessUpiId,
-        isStorePickupEnabled: body.isStorePickupEnabled !== undefined ? Boolean(body.isStorePickupEnabled) : undefined,
-        termsAndConditions: body.termsAndConditions,
-        returnPolicy: body.returnPolicy,
-      },
-      create: {
-        id: "default",
-        ...body,
-      },
+      update: data,
+      create: { id: "default", ...data },
     });
 
-    return NextResponse.json({ success: true, settings: updated });
+    return NextResponse.json({ success: true, settings: forClient(updated, true) });
   } catch (error: any) {
-    console.error("Update settings error:", error);
-    return NextResponse.json({ error: "Failed to update business settings" }, { status: 500 });
+    return apiError(error, "Failed to update business settings");
   }
 }

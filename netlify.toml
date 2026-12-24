@@ -1,0 +1,8 @@
+# Netlify detects Next.js and adds its adapter by itself.
+# Set DATABASE_URL and AUTH_SECRET in Site settings > Environment variables, never in this file.
+[build]
+  command = "npm run build"
+  publish = ".next"
+
+[build.environment]
+  NODE_VERSION = "22"

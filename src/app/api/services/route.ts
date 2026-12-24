@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { getAuthenticatedAdmin } from "@/lib/auth";
+import { readBody, text, optText, num, optUrl, slugify, apiError } from "@/lib/validate";
 
 export async function GET(req: Request) {
   try {
@@ -20,25 +21,19 @@ export async function GET(req: Request) {
 
 export async function POST(req: Request) {
   try {
-    const admin = await getAuthenticatedAdmin(true);
+    const admin = await getAuthenticatedAdmin();
     if (!admin) {
       return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
     }
 
-    const body = await req.json();
-    const { name, description, icon, imageUrl, estimatedTurnaround, baseInspectionFee, sortOrder } = body;
+    const body = await readBody(req);
+    const name = text(body.name, "Service name", 80);
+    const description = text(body.description, "Description", 500);
+    const imageUrl = optUrl(body.imageUrl);
+    const baseInspectionFee = num(body.baseInspectionFee || 0, "Inspection fee", { max: 100_000 });
+    const sortOrder = num(body.sortOrder || 0, "Sort order", { max: 10_000, int: true });
 
-    if (!name || !description) {
-      return NextResponse.json({ error: "Name and description are required" }, { status: 400 });
-    }
-
-    let slug = name
-      .toLowerCase()
-      .trim()
-      .replace(/[^\w\s-]/g, "")
-      .replace(/[\s_-]+/g, "-");
-
-    if (!slug) slug = `service-${Date.now().toString().slice(-4)}`;
+    let slug = slugify(name) || `service-${Date.now().toString().slice(-4)}`;
 
     const existing = await prisma.serviceCategory.findUnique({
       where: { slug },
@@ -53,17 +48,16 @@ export async function POST(req: Request) {
         name,
         slug,
         description,
-        icon: imageUrl || icon || "Wrench",
-        estimatedTurnaround: estimatedTurnaround || "24 - 48 Hours",
-        baseInspectionFee: Number(baseInspectionFee) || 0,
-        sortOrder: Number(sortOrder) || 0,
+        icon: imageUrl || optText(body.icon, "Icon", 40) || "Wrench",
+        estimatedTurnaround: optText(body.estimatedTurnaround, "Turnaround", 60) || "24 - 48 Hours",
+        baseInspectionFee,
+        sortOrder,
         isActive: true,
       },
     });
 
     return NextResponse.json({ success: true, service });
   } catch (error: any) {
-    console.error("Create service category error:", error);
-    return NextResponse.json({ error: error?.message || "Failed to create service category" }, { status: 500 });
+    return apiError(error, "Failed to create service category");
   }
 }

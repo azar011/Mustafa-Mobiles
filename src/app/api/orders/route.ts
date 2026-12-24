@@ -1,13 +1,19 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
-import { getAuthenticatedCustomer } from "@/lib/auth";
+import { allowAttempt, clientIp } from "@/lib/rate-limit";
+import { isCouponUsable } from "@/lib/coupon";
+import { getAuthenticatedAdmin, getAuthenticatedCustomer } from "@/lib/auth";
 import { validateServiceDistance, getShopSettings } from "@/lib/distance";
 import { generateOrderNumber } from "@/lib/utils";
 import { createPaymentOrder } from "@/lib/payment";
 import { PaymentType, DeliveryType } from "@prisma/client";
+import { BadInput, readBody, text, optText, mobile, optEmail, oneOf, apiError } from "@/lib/validate";
 
 export async function GET(req: Request) {
   try {
+    if (!(await getAuthenticatedAdmin())) {
+      return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+    }
     const { searchParams } = new URL(req.url);
     const status = searchParams.get("status");
     const search = searchParams.get("search");
@@ -44,7 +50,7 @@ export async function GET(req: Request) {
 
 export async function POST(req: Request) {
   try {
-    const body = await req.json();
+    const body = await readBody(req);
     const {
       customerName,
       customerPhone,
@@ -65,22 +71,50 @@ export async function POST(req: Request) {
       notes,
     } = body;
 
-    if (!customerName || !customerPhone || !Array.isArray(items) || items.length === 0) {
+    if (!customerName || !customerPhone || !Array.isArray(items) || items.length === 0 || items.length > 50) {
       return NextResponse.json(
         { error: "Customer details and at least one item are required" },
         { status: 400 }
       );
     }
 
+    // Quantities must be positive whole numbers; the same product listed twice is added up
+    const quantities = new Map<string, number>();
+    for (const item of items) {
+      if (!item?.productId || !Number.isInteger(item.quantity) || item.quantity < 1 || item.quantity > 100) {
+        return NextResponse.json({ error: "Each item needs a quantity from 1 to 100." }, { status: 400 });
+      }
+      quantities.set(item.productId, (quantities.get(item.productId) || 0) + item.quantity);
+    }
+
     const shop = await getShopSettings();
-    const cleanedPhone = customerPhone.trim().replace(/\D/g, "").slice(-10);
+    const cleanName = text(customerName, "Name", 80);
+    const cleanedPhone = mobile(customerPhone);
+    const cleanEmail = optEmail(customerEmail);
+    oneOf(deliveryType, ["DELIVERY", "STORE_PICKUP"] as const, "delivery type");
+    const addressText = {
+      doorNo: optText(doorNo, "Door number", 60),
+      street: optText(street, "Street", 150),
+      area: optText(area, "Area", 100),
+      city: optText(city, "City", 80),
+      pincode: optText(pincode, "Pincode", 10),
+    };
+    if (deliveryType === "DELIVERY" && (!addressText.doorNo || !addressText.area || !addressText.city)) {
+      throw new BadInput("Enter door number, area and city for home delivery.");
+    }
+    if (addressText.pincode && !/^\d{6}$/.test(addressText.pincode)) throw new BadInput("Enter a 6-digit pincode.");
+    const orderNotes = optText(notes, "Notes", 500) || undefined;
+    if (!(await allowAttempt(`order:${clientIp(req)}`, 30, 15))) {
+      throw new BadInput("Too many orders from this connection. Please try again later.", 429);
+    }
     const customerSession = await getAuthenticatedCustomer();
 
     // 1. Stock validation & price calculation
     let subtotal = 0;
     const orderItemsToCreate: any[] = [];
 
-    for (const item of items) {
+    for (const [productId, quantity] of quantities) {
+      const item = { productId, quantity };
       const product = await prisma.product.findUnique({
         where: { id: item.productId },
       });
@@ -90,9 +124,15 @@ export async function POST(req: Request) {
           { status: 400 }
         );
       }
-      if (product.stock < item.quantity) {
+      // Units already paid for but not yet confirmed by the admin are not for sale
+      const held = await prisma.orderItem.aggregate({
+        where: { productId: product.id, order: { status: "PAYMENT_COMPLETED" } },
+        _sum: { quantity: true },
+      });
+      const available = Math.max(0, product.stock - (held._sum.quantity || 0));
+      if (available < item.quantity) {
         return NextResponse.json(
-          { error: `Insufficient stock for "${product.name}". Only ${product.stock} units remaining.` },
+          { error: `Insufficient stock for "${product.name}". Only ${available} units remaining.` },
           { status: 400 }
         );
       }
@@ -120,11 +160,7 @@ export async function POST(req: Request) {
         latitude: typeof latitude === "number" ? latitude : null,
         longitude: typeof longitude === "number" ? longitude : null,
         hasGps: Boolean(body.hasGps),
-        doorNo,
-        street,
-        area,
-        city,
-        pincode,
+        ...addressText,
       });
 
       if (!distCheck.allowed) {
@@ -154,15 +190,13 @@ export async function POST(req: Request) {
     let discount = 0;
     let couponRecord = null;
     if (couponCode) {
-      couponRecord = await prisma.coupon.findFirst({
-        where: {
-          code: couponCode.trim().toUpperCase(),
-          isActive: true,
-          endDate: { gte: new Date() },
-        },
+      const found = await prisma.coupon.findUnique({
+        where: { code: String(couponCode).trim().toUpperCase() },
       });
+      // Only a coupon that really applies is attached to the order
+      couponRecord = found && isCouponUsable(found) && subtotal >= found.minOrderAmount ? found : null;
 
-      if (couponRecord && subtotal >= couponRecord.minOrderAmount) {
+      if (couponRecord) {
         if (couponRecord.discountType === "PERCENTAGE") {
           discount = (subtotal * couponRecord.discountValue) / 100;
           if (couponRecord.maxDiscount && discount > couponRecord.maxDiscount) {
@@ -188,7 +222,7 @@ export async function POST(req: Request) {
         customer = await tx.customer.findFirst({
           where: {
             phone: cleanedPhone,
-            name: { equals: customerName.trim(), mode: "insensitive" },
+            name: { equals: cleanName, mode: "insensitive" },
           },
         });
       }
@@ -196,18 +230,18 @@ export async function POST(req: Request) {
       if (!customer) {
         customer = await tx.customer.create({
           data: {
-            name: customerName.trim(),
+            name: cleanName,
             phone: cleanedPhone,
-            email: customerEmail ? customerEmail.trim().toLowerCase() : null,
+            email: cleanEmail,
           },
         });
       }
 
       // Reuse matching saved address or create a new one
-      const cleanDoor = (doorNo || "Shop Pickup").trim();
-      const cleanArea = (area || "Tiruchirappalli").trim();
-      const cleanCity = (city || "Tiruchirappalli").trim();
-      const cleanPin = (pincode || "620020").trim();
+      const cleanDoor = addressText.doorNo || "Shop Pickup";
+      const cleanArea = addressText.area || "Tiruchirappalli";
+      const cleanCity = addressText.city || "Tiruchirappalli";
+      const cleanPin = addressText.pincode || "620020";
 
       let address = await tx.address.findFirst({
         where: {
@@ -223,16 +257,16 @@ export async function POST(req: Request) {
           data: {
             customerId: customer.id,
             doorNo: cleanDoor,
-            street: street?.trim() || "N/A",
+            street: addressText.street || "N/A",
             area: cleanArea,
             city: cleanCity,
-            district: district?.trim() || cleanCity,
-            state: state || "Tamil Nadu",
+            district: optText(district, "District", 80) || cleanCity,
+            state: optText(state, "State", 80) || "Tamil Nadu",
             pincode: cleanPin,
-            landmark: landmark || null,
+            landmark: optText(landmark, "Landmark", 150) || null,
             latitude: customerCoords.lat || shop.latitude,
             longitude: customerCoords.lng || shop.longitude,
-            formatted: `${cleanDoor}, ${street ? `${street}, ` : ""}${cleanArea}, ${cleanCity} - ${cleanPin}`,
+            formatted: `${cleanDoor}, ${addressText.street ? `${addressText.street}, ` : ""}${cleanArea}, ${cleanCity} - ${cleanPin}`,
           },
         });
       }
@@ -251,21 +285,13 @@ export async function POST(req: Request) {
           totalAmount,
           couponId: couponRecord?.id || null,
           status: "PENDING_PAYMENT",
-          notes,
+          notes: orderNotes,
           items: {
             create: orderItemsToCreate,
           },
         },
         include: { items: true },
       });
-
-      // Update coupon usage
-      if (couponRecord) {
-        await tx.coupon.update({
-          where: { id: couponRecord.id },
-          data: { usedCount: { increment: 1 } },
-        });
-      }
 
       return newOrder;
     });
@@ -278,7 +304,7 @@ export async function POST(req: Request) {
       orderId: order.id,
       notes: {
         orderNumber: order.orderNumber,
-        customerName,
+        customerName: cleanName,
         phone: cleanedPhone,
       },
     });
@@ -297,7 +323,6 @@ export async function POST(req: Request) {
       paymentOrder,
     });
   } catch (error: any) {
-    console.error("Product checkout error:", error);
-    return NextResponse.json({ error: "Failed to process checkout" }, { status: 500 });
+    return apiError(error, "Failed to process checkout");
   }
 }

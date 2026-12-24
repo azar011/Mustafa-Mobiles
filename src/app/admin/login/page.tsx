@@ -2,12 +2,12 @@
 
 import React, { useState } from "react";
 import { useRouter } from "next/navigation";
-import { Lock, Mail, Shield, AlertCircle, Loader2 } from "lucide-react";
+import { AlertCircle, Loader2 } from "lucide-react";
 
 export default function AdminLoginPage() {
   const router = useRouter();
-  const [email, setEmail] = useState("admin@mustafamobile.com");
-  const [password, setPassword] = useState("Admin@Mustafa2026!");
+  const [email, setEmail] = useState("");
+  const [password, setPassword] = useState("");
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -37,93 +37,50 @@ export default function AdminLoginPage() {
   };
 
   return (
-    <div className="min-h-screen bg-slate-950 flex flex-col justify-center items-center px-4 py-12 relative overflow-hidden">
-      {/* Background glow */}
-      <div className="absolute top-1/4 left-1/2 -translate-x-1/2 w-96 h-96 bg-accent/15 rounded-full blur-3xl pointer-events-none" />
-
-      <div className="relative w-full max-w-md bg-slate-900 border border-slate-800 rounded-3xl p-8 shadow-2xl space-y-6">
-        <div className="text-center space-y-3">
-          <div className="w-20 h-20 rounded-full overflow-hidden border-2 border-[#155EEF]/50 shadow-xl mx-auto bg-slate-950 flex items-center justify-center">
-            <img
-              src="/logo-admin.jpg"
-              alt="Mustafa Mobiles Group"
-              className="w-full h-full object-cover"
-            />
-          </div>
-          <h1 className="text-2xl font-black text-white tracking-tight">
-            Mustafa Mobiles Admin Portal
-          </h1>
-          <p className="text-xs text-slate-400">
-            Mustafa Mobiles Group • Authorized Store Personnel Only
-          </p>
-        </div>
+    <div className="flex min-h-screen flex-col items-center justify-center bg-navy-950 px-4 py-10">
+      <div className="step-in w-full max-w-md rounded-2xl bg-white p-6 sm:p-8">
+        <img src="/logo-admin.jpg" alt="Mustafa Mobiles Group" className="h-14 w-14 rounded-full object-cover" />
+        <h1 className="mt-5 text-3xl font-extrabold text-navy-900">Mustafa Mobiles admin</h1>
+        <p className="mt-1 text-sm text-slate-600">Authorized store personnel only.</p>
 
         {error && (
-          <div className="p-3 bg-red-500/10 border border-red-500/30 rounded-xl text-red-400 text-xs flex items-center gap-2">
-            <AlertCircle className="w-4 h-4 shrink-0" />
+          <div role="alert" className="mt-4 flex items-center gap-2 rounded-xl border border-red-200 bg-red-50 p-3 text-sm text-red-700">
+            <AlertCircle className="h-4 w-4 shrink-0" />
             <span>{error}</span>
           </div>
         )}
 
-        <form onSubmit={handleSubmit} className="space-y-4 text-xs">
+        <form onSubmit={handleSubmit} className="mt-5 space-y-4">
           <div>
-            <label className="block text-slate-300 font-bold mb-1.5">Admin Email</label>
-            <div className="relative">
-              <input
-                type="email"
-                required
-                value={email}
-                onChange={(e) => setEmail(e.target.value)}
-                className="w-full px-4 py-2.5 pl-10 rounded-xl bg-slate-800 border border-slate-700 text-white text-sm focus:outline-none focus:ring-2 focus:ring-accent"
-              />
-              <Mail className="w-4 h-4 text-slate-400 absolute left-3.5 top-3" />
-            </div>
+            <label htmlFor="admin-email" className="field-label">Admin email</label>
+            <input id="admin-email" type="email" autoComplete="username" required value={email} onChange={(e) => setEmail(e.target.value)} className="field" />
           </div>
 
           <div>
-            <div className="flex justify-between items-center mb-1.5">
-              <label className="block text-slate-300 font-bold">Password</label>
+            <div className="flex items-center justify-between">
+              <label htmlFor="admin-password" className="field-label">Password</label>
               <button
                 type="button"
                 onClick={() => alert("For security, admin password resets must be performed by the system administrator directly via database or server console.")}
-                className="text-[11px] text-accent hover:underline"
+                className="-mt-3 min-h-11 text-sm font-semibold text-primary hover:underline"
               >
-                Forgot Password?
+                Forgot password?
               </button>
             </div>
-            <div className="relative">
-              <input
-                type="password"
-                required
-                value={password}
-                onChange={(e) => setPassword(e.target.value)}
-                className="w-full px-4 py-2.5 pl-10 rounded-xl bg-slate-800 border border-slate-700 text-white text-sm focus:outline-none focus:ring-2 focus:ring-accent"
-              />
-              <Lock className="w-4 h-4 text-slate-400 absolute left-3.5 top-3" />
-            </div>
+            <input id="admin-password" type="password" autoComplete="current-password" required value={password} onChange={(e) => setPassword(e.target.value)} className="field" />
           </div>
 
-          <button
-            type="submit"
-            disabled={loading}
-            className="w-full py-3.5 rounded-xl bg-accent hover:bg-blue-600 text-white font-bold text-sm shadow-md transition-all flex items-center justify-center gap-2 active:scale-95 disabled:opacity-50"
-          >
+          <button type="submit" disabled={loading} className="btn-primary w-full">
             {loading ? (
               <>
-                <Loader2 className="w-4 h-4 animate-spin" />
-                <span>Verifying Credentials...</span>
+                <Loader2 className="h-4 w-4 animate-spin" />
+                Verifying credentials...
               </>
             ) : (
-              <span>Sign In to Dashboard</span>
+              "Sign in to dashboard"
             )}
           </button>
         </form>
-
-        <div className="p-3 bg-slate-800/60 rounded-xl border border-slate-800 text-[11px] text-slate-400 space-y-1">
-          <p className="font-semibold text-slate-300">Default Super Admin Credentials:</p>
-          <p>Email: <code className="text-accent font-mono">admin@mustafamobile.com</code></p>
-          <p>Password: <code className="text-accent font-mono">Admin@Mustafa2026!</code></p>
-        </div>
       </div>
     </div>
   );

@@ -2,12 +2,16 @@ import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { getAuthenticatedAdmin } from "@/lib/auth";
 import { ServiceStatus } from "@prisma/client";
+import { BadInput, readBody, optText, oneOf, optUpi, apiError } from "@/lib/validate";
 
 export async function GET(
   req: Request,
   { params }: { params: Promise<{ id: string }> }
 ) {
   try {
+    if (!(await getAuthenticatedAdmin())) {
+      return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+    }
     const { id } = await params;
     const booking = await prisma.serviceBooking.findFirst({
       where: {
@@ -94,14 +98,17 @@ export async function PATCH(
   { params }: { params: Promise<{ id: string }> }
 ) {
   try {
-    const admin = await getAuthenticatedAdmin(true);
+    const admin = await getAuthenticatedAdmin();
     if (!admin) {
       return NextResponse.json({ error: "Unauthorized: Admin session required" }, { status: 401 });
     }
 
     const { id } = await params;
-    const body = await req.json();
-    const { status, technicianId, inspectionNotes, historyComment, historyTitle, refundImmediate, refundRefId } = body;
+    const body = await readBody(req);
+    const { status, technicianId, refundImmediate, refundRefId } = body;
+    const inspectionNotes = body.inspectionNotes === undefined ? undefined : optText(body.inspectionNotes, "Notes", 2000);
+    const historyComment = optText(body.historyComment, "Comment", 1000);
+    const historyTitle = optText(body.historyTitle, "Title", 150);
 
     const existing = await prisma.serviceBooking.findFirst({
       where: {
@@ -119,6 +126,16 @@ export async function PATCH(
     if (status) {
       const upper = String(status).trim().toUpperCase();
       normalizedStatus = STATUS_NORMALIZATION[upper] || (upper as ServiceStatus);
+    }
+
+    if (normalizedStatus) {
+      oneOf(normalizedStatus, Object.values(ServiceStatus), "booking status");
+      if (normalizedStatus !== existing.status && (existing.status === "CANCELLED" || existing.status === "DELIVERED")) {
+        throw new BadInput(`This booking is already ${existing.status.toLowerCase()} and cannot be moved.`, 409);
+      }
+      if (normalizedStatus === "CANCELLED" && existing.pickupFeePaid && refundImmediate && !optText(refundRefId, "UTR", 40)) {
+        throw new BadInput("Send the money first, then enter the UTR / reference number of that transfer.");
+      }
     }
 
     // Update booking fields
@@ -272,11 +289,11 @@ export async function PATCH(
                 }));
 
               const resolvedCustomerUpi =
-                body.customerUpiId ||
+                optUpi(body.customerUpiId) ||
                 existing.customerUpiId ||
                 payment?.customerUpiId ||
                 (payment?.metadata as any)?.customerUpiId ||
-                (existing.customer?.phone ? `${existing.customer.phone.replace(/\D/g, "")}@upi` : null);
+      null;
 
               if (!payment) {
                 payment = await prisma.payment.create({
@@ -353,10 +370,6 @@ export async function PATCH(
 
     return NextResponse.json({ success: true, booking: updated });
   } catch (error: any) {
-    console.error("Update booking error:", error);
-    return NextResponse.json(
-      { error: error?.message || "Failed to update booking status" },
-      { status: 500 }
-    );
+    return apiError(error, "Failed to update booking status");
   }
 }

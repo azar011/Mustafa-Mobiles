@@ -1,10 +1,11 @@
 import { NextResponse } from "next/server";
-import { verifyPaymentSignature, createPaymentOrder } from "@/lib/payment";
+import { verifyPaymentSignature } from "@/lib/payment";
+import { readBody, text, optText, apiError } from "@/lib/validate";
 
 export async function POST(req: Request) {
   try {
-    const body = await req.json();
-    const { gatewayOrderId, gatewayPaymentId, gatewaySignature, method, customerUpiId, upiId } = body;
+    const body = await readBody(req);
+    const { gatewayOrderId, gatewayPaymentId, gatewaySignature, method } = body;
 
     if (!gatewayOrderId || !gatewayPaymentId || !gatewaySignature) {
       return NextResponse.json(
@@ -14,11 +15,10 @@ export async function POST(req: Request) {
     }
 
     const result = await verifyPaymentSignature({
-      gatewayOrderId,
-      gatewayPaymentId,
-      gatewaySignature,
-      method: method || "UPI",
-      customerUpiId: (customerUpiId || upiId || "").trim() || undefined,
+      gatewayOrderId: text(gatewayOrderId, "Order reference", 100),
+      gatewayPaymentId: text(gatewayPaymentId, "Payment reference", 100),
+      gatewaySignature: text(gatewaySignature, "Signature", 200),
+      method: optText(method, "Method", 30) || "UPI",
     });
 
     if (!result.verified) {
@@ -34,7 +34,6 @@ export async function POST(req: Request) {
       paymentId: result.paymentId,
     });
   } catch (error: any) {
-    console.error("Payment verify endpoint error:", error);
-    return NextResponse.json({ error: "Internal payment verification error" }, { status: 500 });
+    return apiError(error, "Internal payment verification error");
   }
 }

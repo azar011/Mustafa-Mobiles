@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useState, useEffect } from "react";
-import { Layers, Plus, Trash2, Edit, Loader2 } from "lucide-react";
+import { AdminTitle, Loading } from "@/components/admin/ui";
 
 export default function AdminCategoriesPage() {
   const [categories, setCategories] = useState<any[]>([]);
@@ -37,6 +37,8 @@ export default function AdminCategoriesPage() {
         setName("");
         setDescription("");
         fetchCats();
+      } else {
+        alert((await res.json().catch(() => null))?.error || "Could not save. Please try again.");
       }
     } catch (e) {
       console.error(e);
@@ -46,71 +48,45 @@ export default function AdminCategoriesPage() {
   };
 
   return (
-    <div className="space-y-6">
-      <div className="pb-4 border-b border-slate-200">
-        <h1 className="text-2xl font-black text-slate-900 tracking-tight">Product Categories</h1>
-        <p className="text-xs text-slate-500 mt-0.5">
-          Organize smartphones, chargers, headphones, and accessories.
-        </p>
-      </div>
+    <div className="space-y-5">
+      <AdminTitle title="Product categories" sub="Organize smartphones, chargers, headphones, and accessories." />
 
-      <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
-        <div className="bg-white p-6 rounded-3xl border border-slate-200 shadow-xs space-y-4">
-          <h3 className="font-black text-slate-900 text-sm">Add New Category</h3>
-          <form onSubmit={handleAddCategory} className="space-y-3 text-xs">
+      <div className="grid gap-8 md:grid-cols-3">
+        <section className="ruled space-y-3 self-start">
+          <h2 className="text-lg font-bold text-navy-900">Add new category</h2>
+          <form onSubmit={handleAddCategory} className="space-y-3">
             <div>
-              <label className="block text-slate-700 font-bold mb-1">Category Name *</label>
-              <input
-                type="text"
-                required
-                placeholder="e.g. Smart Watches, Audio"
-                value={name}
-                onChange={(e) => setName(e.target.value)}
-                className="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 border border-slate-300 text-slate-900 focus:ring-2 focus:ring-[#155EEF] focus:outline-none"
-              />
+              <label htmlFor="cat-name" className="field-label">Category name *</label>
+              <input id="cat-name" type="text" required placeholder="e.g. Smart Watches, Audio" value={name} onChange={(e) => setName(e.target.value)} className="field" />
             </div>
             <div>
-              <label className="block text-slate-700 font-bold mb-1">Description</label>
-              <textarea
-                rows={3}
-                placeholder="Brief category summary..."
-                value={description}
-                onChange={(e) => setDescription(e.target.value)}
-                className="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 border border-slate-300 text-slate-900 focus:ring-2 focus:ring-[#155EEF] focus:outline-none"
-              />
+              <label htmlFor="cat-desc" className="field-label">Description</label>
+              <textarea id="cat-desc" rows={3} placeholder="Brief category summary..." value={description} onChange={(e) => setDescription(e.target.value)} className="field py-3" />
             </div>
-            <button
-              type="submit"
-              disabled={saving}
-              className="w-full py-2.5 rounded-xl bg-[#155EEF] hover:bg-blue-700 text-white font-bold shadow-xs transition-colors"
-            >
-              {saving ? "Creating..." : "Save Category"}
-            </button>
+            <button type="submit" disabled={saving} className="adm-btn adm-btn-primary w-full">{saving ? "Creating..." : "Save category"}</button>
           </form>
-        </div>
+        </section>
 
-        <div className="md:col-span-2 bg-white rounded-3xl border border-slate-200 shadow-xs p-6 space-y-4">
-          <h3 className="font-black text-slate-900 text-sm">Active Product Categories</h3>
+        <section className="ruled md:col-span-2">
+          <h2 className="text-lg font-bold text-navy-900">Active product categories</h2>
           {loading ? (
-            <div className="py-12 text-center text-slate-400">
-              <Loader2 className="w-6 h-6 animate-spin mx-auto text-[#155EEF]" />
-            </div>
+            <Loading />
+          ) : categories.length === 0 ? (
+            <p className="py-6 text-sm text-slate-600">No categories yet.</p>
           ) : (
-            <div className="divide-y divide-slate-100 text-xs">
-              {categories.map((c) => (
-                <div key={c.id} className="py-3 flex items-center justify-between">
-                  <div>
-                    <p className="font-bold text-slate-900">{c.name}</p>
-                    <p className="text-[11px] text-slate-500 font-mono">{c.slug}</p>
+            <ul className="mt-2 divide-y divide-slate-200">
+              {categories.map((c, i) => (
+                <li key={c.id} className="rise flex items-center justify-between gap-3 py-3" style={{ "--i": i } as React.CSSProperties}>
+                  <div className="min-w-0">
+                    <p className="font-bold text-navy-900">{c.name}</p>
+                    <p className="break-all font-mono text-xs text-slate-600">{c.slug}</p>
                   </div>
-                  <span className="text-[11px] font-bold text-slate-600 bg-slate-100 px-2.5 py-1 rounded-md border border-slate-200">
-                    {c._count?.products || 0} products
-                  </span>
-                </div>
+                  <span className="tabular shrink-0 text-sm font-semibold text-slate-700">{c._count?.products || 0} products</span>
+                </li>
               ))}
-            </div>
+            </ul>
           )}
-        </div>
+        </section>
       </div>
     </div>
   );

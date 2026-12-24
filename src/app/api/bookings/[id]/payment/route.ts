@@ -1,7 +1,9 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
+import { isCustomerOwner } from "@/lib/auth";
 import { createPaymentOrder } from "@/lib/payment";
 import { PaymentType } from "@prisma/client";
+import { oneOf, apiError } from "@/lib/validate";
 
 export async function POST(
   req: Request,
@@ -9,7 +11,7 @@ export async function POST(
 ) {
   try {
     const { id } = await params;
-    const body = await req.json().catch(() => ({}));
+    const body = (await req.json().catch(() => null)) || {};
     const paymentType = body.type || "REPAIR_QUOTATION"; // REPAIR_QUOTATION or PICKUP_FEE
 
     const booking = await prisma.serviceBooking.findFirst({
@@ -26,12 +28,24 @@ export async function POST(
       return NextResponse.json({ error: "Booking not found" }, { status: 404 });
     }
 
+    if (!(await isCustomerOwner(booking.customer, body.phone))) {
+      return NextResponse.json({ error: "Please sign in or track this booking with your mobile number." }, { status: 401 });
+    }
+
+    oneOf(paymentType, ["REPAIR_QUOTATION", "PICKUP_FEE"] as const, "payment type");
+    if (booking.status === "CANCELLED") {
+      return NextResponse.json({ error: "This booking is cancelled, so no payment is due." }, { status: 409 });
+    }
+    if (paymentType === "REPAIR_QUOTATION" && booking.quotation && booking.quotation.isApproved !== true) {
+      return NextResponse.json({ error: "Approve the quotation before paying." }, { status: 409 });
+    }
+
     let amount = 0;
     let pType: PaymentType = PaymentType.REPAIR_QUOTATION;
     let receipt = `${booking.bookingNumber}-PAY`;
 
     if (paymentType === "PICKUP_FEE") {
-      amount = booking.pickupFee || 50;
+      amount = booking.pickupFee;
       pType = PaymentType.PICKUP_FEE;
       receipt = `${booking.bookingNumber}-PICKUP`;
     } else {
@@ -53,6 +67,20 @@ export async function POST(
       );
     }
 
+    const open = await prisma.payment.findFirst({
+      where: {
+        bookingId: booking.id,
+        paymentType: pType,
+        OR: [{ status: "SUCCESS" }, { status: "PENDING", gatewayPaymentId: { not: null } }],
+      },
+    });
+    if (open) {
+      return NextResponse.json(
+        { error: open.status === "SUCCESS" ? "This amount is already paid." : "Your UTR is already being verified by the shop." },
+        { status: 409 }
+      );
+    }
+
     const paymentOrder = await createPaymentOrder({
       amount,
       receipt,
@@ -65,12 +93,8 @@ export async function POST(
       },
     });
 
-    return NextResponse.json({ success: true, paymentOrder });
+    return NextResponse.json({ success: true, paymentOrder: { ...paymentOrder, paymentType: pType } });
   } catch (error: any) {
-    console.error("Booking payment generation error:", error);
-    return NextResponse.json(
-      { error: "Failed to generate payment request" },
-      { status: 500 }
-    );
+    return apiError(error, "Failed to generate payment request");
   }
 }

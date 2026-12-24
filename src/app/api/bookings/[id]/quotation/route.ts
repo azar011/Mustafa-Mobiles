@@ -1,8 +1,9 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
-import { getAuthenticatedAdmin } from "@/lib/auth";
+import { getAuthenticatedAdmin, isCustomerOwner } from "@/lib/auth";
 import { createPaymentOrder } from "@/lib/payment";
 import { PaymentType } from "@prisma/client";
+import { BadInput, readBody, text, optText, num, oneOf, apiError } from "@/lib/validate";
 
 // Admin creates or updates quotation for device repair
 export async function POST(
@@ -10,30 +11,45 @@ export async function POST(
   { params }: { params: Promise<{ id: string }> }
 ) {
   try {
-    const admin = await getAuthenticatedAdmin(true);
+    const admin = await getAuthenticatedAdmin();
     if (!admin) {
       return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
     }
 
     const { id } = await params; // bookingId
-    const body = await req.json();
-    const { items, tax } = body;
-
-    if (!Array.isArray(items) || items.length === 0) {
-      return NextResponse.json({ error: "At least one item is required in the quotation." }, { status: 400 });
+    const body = await readBody(req);
+    if (!Array.isArray(body.items) || body.items.length === 0 || body.items.length > 30) {
+      throw new BadInput("A quotation needs between 1 and 30 items.");
     }
+    const items = body.items.map((it: any) => ({
+      itemType: oneOf(it?.itemType || "PART", ["PART", "LABOUR", "OTHER"] as const, "item type"),
+      description: text(it?.description, "Item description", 200),
+      quantity: num(it?.quantity ?? 1, "Quantity", { min: 1, max: 100, int: true }),
+      unitPrice: num(it?.unitPrice, "Unit price", { max: 1_000_000 }),
+    }));
 
     let totalParts = 0;
     let totalLabour = 0;
 
     for (const item of items) {
-      const lineTotal = Number(item.unitPrice || 0) * Number(item.quantity || 1);
+      const lineTotal = item.unitPrice * item.quantity;
       if (item.itemType === "PART") totalParts += lineTotal;
       else totalLabour += lineTotal;
     }
 
-    const taxAmount = Number(tax || 0);
+    const taxAmount = num(body.tax || 0, "Tax", { max: 1_000_000 });
     const totalAmount = totalParts + totalLabour + taxAmount;
+    if (totalAmount <= 0) throw new BadInput("The quotation total must be more than zero.");
+
+    const booking = await prisma.serviceBooking.findUnique({
+      where: { id },
+      include: { payments: { where: { paymentType: "REPAIR_QUOTATION", status: "SUCCESS" } } },
+    });
+    if (!booking) throw new BadInput("Booking not found.", 404);
+    if (["CANCELLED", "OUT_FOR_DELIVERY", "DELIVERED"].includes(booking.status)) {
+      throw new BadInput("A quotation cannot be changed at this stage.", 409);
+    }
+    if (booking.payments.length) throw new BadInput("The customer has already paid this quotation.", 409);
 
     // Transaction to update quotation and booking status
     const quotation = await prisma.$transaction(async (tx) => {
@@ -128,7 +144,7 @@ export async function POST(
     return NextResponse.json({ success: true, quotation });
   } catch (error: any) {
     console.error("Create quotation error:", error);
-    return NextResponse.json({ error: "Failed to generate repair quotation" }, { status: 500 });
+    return apiError(error, "Failed to generate repair quotation");
   }
 }
 
@@ -139,7 +155,9 @@ export async function PATCH(
 ) {
   try {
     const { id } = await params; // bookingId
-    const { approved, customerNotes } = await req.json();
+    const body = await readBody(req);
+    const { approved, phone } = body;
+    const customerNotes = optText(body.customerNotes, "Notes", 500);
 
     const booking = await prisma.serviceBooking.findUnique({
       where: { id },
@@ -150,7 +168,17 @@ export async function PATCH(
       return NextResponse.json({ error: "Booking or quotation not found" }, { status: 404 });
     }
 
-    if (approved === true) {
+    if (!(await isCustomerOwner(booking.customer, phone))) {
+      return NextResponse.json({ error: "Please sign in or track this booking with your mobile number." }, { status: 401 });
+    }
+
+    if (typeof approved !== "boolean") throw new BadInput("Choose approve or decline.");
+    // one decision only, and only while the shop is waiting for it
+    if (booking.status !== "AWAITING_CUSTOMER_APPROVAL" || booking.quotation.isApproved !== null) {
+      throw new BadInput("This quotation is no longer waiting for your decision.", 409);
+    }
+
+    if (approved) {
       await prisma.repairQuotation.update({
         where: { id: booking.quotation.id },
         data: {
@@ -227,6 +255,6 @@ export async function PATCH(
     }
   } catch (error: any) {
     console.error("Customer quotation decision error:", error);
-    return NextResponse.json({ error: "Failed to process quotation decision" }, { status: 500 });
+    return apiError(error, "Failed to process quotation decision");
   }
 }
